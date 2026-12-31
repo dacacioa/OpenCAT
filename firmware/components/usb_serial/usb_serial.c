@@ -31,9 +31,9 @@ static bool receive_callback(const uint8_t *data, size_t data_len, void *user_ar
 
 static bool valid_config(const opencat_usb_serial_config_t *config)
 {
-    return config != NULL && config->baud_rate > 0 && config->data_bits >= 5 &&
-           config->data_bits <= 8 && (config->stop_bits == 1 || config->stop_bits == 2) &&
-           config->parity <= 2 &&
+    return config != NULL && config->line.baud_rate > 0 && config->line.data_bits >= 5 &&
+           config->line.data_bits <= 8 && (config->line.stop_bits == 1 || config->line.stop_bits == 2) &&
+           config->line.parity <= 2 &&
            (config->driver == OPENCAT_USB_SERIAL_CDC_ACM ||
             config->driver == OPENCAT_USB_SERIAL_CP210X);
 }
@@ -111,10 +111,10 @@ esp_err_t opencat_usb_serial_open(const opencat_usb_serial_config_t *config,
     }
 
     cdc_acm_line_coding_t line = {
-        .dwDTERate = config->baud_rate,
-        .bCharFormat = (uint8_t)(config->stop_bits - 1U),
-        .bParityType = config->parity,
-        .bDataBits = config->data_bits,
+        .dwDTERate = config->line.baud_rate,
+        .bCharFormat = config->line.stop_bits == 1U ? 0U : 2U,
+        .bParityType = config->line.parity,
+        .bDataBits = config->line.data_bits,
     };
     err = cdc_acm_host_line_coding_set(device->handle, &line);
     if (err == ESP_OK) {
