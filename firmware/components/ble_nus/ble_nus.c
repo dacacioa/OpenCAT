@@ -30,6 +30,7 @@ static volatile uint16_t connection_handle = BLE_HS_CONN_HANDLE_NONE;
 static volatile bool notifications_enabled;
 static bool service_enabled;
 static bool stack_initialized;
+static bool host_synced;
 static uint8_t own_address_type;
 static int gap_event(struct ble_gap_event *event, void *argument);
 
@@ -44,8 +45,10 @@ static int access_characteristic(uint16_t connection, uint16_t attr_handle,
     }
     const size_t length = OS_MBUF_PKTLEN(context->om);
     uint8_t packet[OPENCAT_BLE_NUS_RX_CAPACITY];
-    if (length == 0U || length > sizeof(packet) || ble_hs_mbuf_to_flat(context->om, packet,
-                                                                        sizeof(packet), NULL) != 0) {
+    uint16_t copied_length = 0;
+    if (length == 0U || length > sizeof(packet) ||
+        ble_hs_mbuf_to_flat(context->om, packet, sizeof(packet), &copied_length) != 0 ||
+        copied_length != length) {
         return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
     }
     if (xStreamBufferSend(rx_stream, packet, length, 0) != length) {
@@ -127,6 +130,7 @@ static int gap_event(struct ble_gap_event *event, void *argument)
 
 static void on_sync(void)
 {
+    host_synced = true;
     if (service_enabled && ble_hs_id_infer_auto(0, &own_address_type) == 0) {
         advertise();
     }
@@ -143,7 +147,7 @@ esp_err_t opencat_ble_nus_start(void)
 {
     if (stack_initialized) {
         service_enabled = true;
-        if (connection_handle == BLE_HS_CONN_HANDLE_NONE) advertise();
+        if (host_synced && connection_handle == BLE_HS_CONN_HANDLE_NONE) advertise();
         return ESP_OK;
     }
     rx_stream = xStreamBufferCreate(OPENCAT_BLE_NUS_RX_CAPACITY, 1);

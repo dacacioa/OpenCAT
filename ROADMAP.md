@@ -35,7 +35,7 @@
    - [x] Test fragmented/coalesced CAT byte streams and malformed or unsupported commands.
    - [x] Add a portable single-owner CAT router with bounded byte queues and host tests.
    - [x] Pin Espressif CDC-ACM and CP210x host components for the upcoming adapter integration.
-   - [x] Add an ESP-IDF serial adapter API with safe line-control defaults; runtime integration and CI compile verification are pending.
+   - [x] Add an ESP-IDF serial adapter API with safe line-control defaults.
    - [x] Implement the ESP-IDF CDC-ACM and CP210x adapter; compile verification is in the current diagnostic/bridge CI runs.
    - [ ] Validate QMX USB identity, serial settings, and read-only responses with hardware.
 2. BLE Nordic UART Service bridge and HaLo compatibility validation.
@@ -61,10 +61,11 @@
    - [x] Add embedded HTTP status/configuration service and NVS-backed settings validation.
    - [x] Add an English setup page and authenticated configuration writes.
    - [ ] Connect the TCP services to a running radio backend and configurable Wi-Fi mode.
-   - [ ] Add embedded configuration UI and authentication policy.
+   - [x] Add embedded configuration UI and bearer-token access for configuration reads and writes.
 6. A documented rigctld-compatible subset.
    - [x] Add a host-tested read-only default-protocol command handler for frequency, mode, VFO, and supported-mode query responses.
-   - [ ] Add TCP listener, client ownership, timeout, and live radio backend integration.
+   - [x] Add an ESP-IDF callback-backed TCP listener with client ownership and timeout handling.
+   - [ ] Connect to a live radio backend and validate against installed Hamlib clients.
    - [ ] Validate against installed Hamlib clients.
 7. Hardware, security, and release readiness.
 
