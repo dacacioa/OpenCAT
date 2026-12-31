@@ -5,6 +5,7 @@
 #include "cJSON.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "opencat_debug_log.h"
 
 #define CONFIG_NAMESPACE "opencat"
 #define CONFIG_KEY "settings"
@@ -277,13 +278,39 @@ static esp_err_t config_factory_reset(httpd_req_t *request)
     return httpd_resp_send(request, NULL, 0);
 }
 
+static esp_err_t logs_get(httpd_req_t *request)
+{
+    if (!authorized(request)) {
+        httpd_resp_set_status(request, "401 Unauthorized");
+        return httpd_resp_sendstr(request, "Unauthorized");
+    }
+    char logs[4096];
+    const size_t length = opencat_debug_log_snapshot(logs, sizeof(logs));
+    cJSON *root = cJSON_CreateObject();
+    if (root == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    cJSON_AddStringToObject(root, "text", logs);
+    cJSON_AddNumberToObject(root, "bytes", (double)length);
+    char *body = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (body == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    httpd_resp_set_type(request, "application/json");
+    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+    esp_err_t error = httpd_resp_sendstr(request, body);
+    cJSON_free(body);
+    return error;
+}
+
 static esp_err_t page_get(httpd_req_t *request)
 {
     static const char page_header[] =
         "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">"
         "<title>OpenCAT setup</title><style>body{font:1rem system-ui;max-width:42rem;margin:2rem auto;padding:0 1rem;background:#101820;color:#eef4f7}"
         "label,input,button{display:block;width:100%;margin:.4rem 0 1rem;padding:.65rem;box-sizing:border-box}input{background:#192630;color:inherit;border:1px solid #60727a}"
-        "button{background:#55d6be;border:0;font-weight:bold}output{white-space:pre-wrap}</style>"
+        "button{background:#55d6be;border:0;font-weight:bold}output{white-space:pre-wrap}pre{white-space:pre-wrap;overflow:auto;max-height:24rem;padding:.8rem;background:#080d11;border:1px solid #60727a}</style>"
         "<h1>OpenCAT setup</h1><p id=\"status\">Loading device status…</p>"
         "<form id=\"config\"><h2>Web login</h2><label>Username<input id=\"authUser\" value=\"OpenCat\" autocomplete=\"username\" required></label>"
         "<label>Password<input id=\"authPassword\" type=\"password\" value=\"OpenCat\" autocomplete=\"current-password\" required></label>"
@@ -309,14 +336,18 @@ static esp_err_t page_get(httpd_req_t *request)
         "<button>Save configuration</button></form><h2>Backup and reset</h2>"
         "<button id=\"export\" type=\"button\">Export redacted configuration</button>"
         "<label>Import configuration file<input id=\"import\" type=\"file\" accept=\"application/json,.json\"></label>"
-        "<button id=\"reset\" type=\"button\">Factory reset</button><output id=\"result\"></output><script>";
+        "<button id=\"reset\" type=\"button\">Factory reset</button><output id=\"result\"></output>"
+        "<section><h2>Debug logs</h2><label><input id=\"liveLogs\" type=\"checkbox\" checked> Refresh logs automatically</label>"
+        "<button id=\"refreshLogs\" type=\"button\">Refresh logs now</button><pre id=\"logs\" aria-live=\"polite\">Waiting for logs…</pre></section><script>";
     static const char page_script[] =
         "const $=id=>document.getElementById(id),auth=()=> 'Basic '+btoa($('authUser').value+':'+$('authPassword').value),headers=()=>({'Authorization':auth()});fetch('/api/status').then(r=>r.json()).then(s=>$('status').textContent=`${s.firmware} — USB: ${s.usb}; BLE: ${s.ble}; Radio: ${s.radio}`);"
         "$('load').onclick=async()=>{const r=await fetch('/api/config',{headers:headers()});if(!r.ok){$('result').textContent='Load failed: '+await r.text();return}const c=await r.json();$('ssid').value=c.wifiSsid;$('profile').value=c.radioProfile;$('webUser').value=c.webUsername;$('baud').value=c.baudRate;$('vid').value=c.usbVendorId.toString(16).padStart(4,'0');$('pid').value=c.usbProductId.toString(16).padStart(4,'0');$('driver').value=c.usbDriver;$('interface').value=c.usbInterface;$('dataBits').value=c.dataBits;$('stopBits').value=c.stopBits;$('parity').value=c.parity;$('tcp').value=c.tcpPort;$('rig').value=c.rigctldPort;$('station').checked=c.wifiStationEnabled;$('ap').checked=c.wifiAccessPointEnabled;$('password').value='';$('webPassword').value='';$('result').textContent='Current configuration loaded. Stored passwords remain hidden.'};"
         "$('config').onsubmit=async e=>{e.preventDefault();const authHeaders={...headers(),'Content-Type':'application/json'},current=await fetch('/api/config',{headers:authHeaders});if(!current.ok){$('result').textContent='Login failed. Check the current web username and password.';return}const c=await current.json();const parseHex=id=>{const v=$(id).value.trim();if(v===''||v==='0000')return 0;if(!/^[0-9a-fA-F]{1,4}$/.test(v))return NaN;return Number.parseInt(v,16)};c.wifiSsid=$('ssid').value;c.wifiPassword=$('password').value;c.webUsername=$('webUser').value;c.webPassword=$('webPassword').value;c.radioProfile=$('profile').value;c.baudRate=Number($('baud').value);c.usbVendorId=parseHex('vid');c.usbProductId=parseHex('pid');c.usbDriver=Number($('driver').value);c.usbInterface=Number($('interface').value);c.dataBits=Number($('dataBits').value);c.stopBits=Number($('stopBits').value);c.parity=Number($('parity').value);c.tcpPort=Number($('tcp').value);c.rigctldPort=Number($('rig').value);c.wifiStationEnabled=$('station').checked;c.wifiAccessPointEnabled=$('ap').checked;if(!Number.isInteger(c.usbVendorId)||!Number.isInteger(c.usbProductId)||c.usbVendorId>65535||c.usbProductId>65535){$('result').textContent='USB IDs must be hexadecimal values from 0000 to FFFF.';return}if((c.usbVendorId===0)!==(c.usbProductId===0)){$('result').textContent='Enter both USB IDs or leave both at zero.';return}const r=await fetch('/api/config',{method:'PUT',headers:authHeaders,body:JSON.stringify(c)});$('result').textContent=r.ok?'Saved. Restart the bridge to apply radio and network settings.':'Save failed: '+await r.text();if(r.ok){if($('webPassword').value)$('authPassword').value=$('webPassword').value;$('authUser').value=$('webUser').value;$('password').value='';$('webPassword').value=''}};"
         "$('export').onclick=async()=>{const r=await fetch('/api/config/export',{headers:headers()});if(!r.ok){$('result').textContent='Export failed: '+await r.text();return}const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='opencat-config.json';a.click();URL.revokeObjectURL(a.href)};"
         "$('import').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>768){$('result').textContent='Import rejected: file exceeds 768 bytes.';e.target.value='';return}try{const c=JSON.parse(await f.text());if(!c||typeof c!=='object'||Array.isArray(c))throw Error('Expected a JSON object');if(!c.wifiPassword)c.wifiPassword='';if(!c.webPassword)c.webPassword='';const r=await fetch('/api/config/import',{method:'PUT',headers:{...headers(),'Content-Type':'application/json'},body:JSON.stringify(c)});$('result').textContent=r.ok?'Configuration imported.':'Import rejected: '+await r.text()}catch(err){$('result').textContent='Import rejected: invalid JSON.'}e.target.value=''};"
-        "$('reset').onclick=async()=>{if(!confirm('Reset OpenCAT configuration to factory defaults?'))return;const r=await fetch('/api/config',{method:'DELETE',headers:headers()});$('result').textContent=r.ok?'Factory defaults saved. Log in again with OpenCat / OpenCat.':'Reset failed: '+await r.text();if(r.ok){$('authUser').value='OpenCat';$('authPassword').value='OpenCat'}};</script></html>";
+        "$('reset').onclick=async()=>{if(!confirm('Reset OpenCAT configuration to factory defaults?'))return;const r=await fetch('/api/config',{method:'DELETE',headers:headers()});$('result').textContent=r.ok?'Factory defaults saved. Log in again with OpenCat / OpenCat.':'Reset failed: '+await r.text();if(r.ok){$('authUser').value='OpenCat';$('authPassword').value='OpenCat'}};"
+        "async function refreshLogs(){if(!$('liveLogs').checked)return;const r=await fetch('/api/logs',{headers:headers(),cache:'no-store'});if(!r.ok){$('logs').textContent='Log request failed: '+r.status;return}const data=await r.json();const pane=$('logs');const wasAtBottom=pane.scrollHeight-pane.scrollTop-pane.clientHeight<24;pane.textContent=data.text||'(No logs captured yet.)';if(wasAtBottom)pane.scrollTop=pane.scrollHeight}"
+        "$('refreshLogs').onclick=()=>{const enabled=$('liveLogs').checked;$('liveLogs').checked=true;refreshLogs();$('liveLogs').checked=enabled};setInterval(refreshLogs,2000);refreshLogs();</script></html>";
     httpd_resp_set_type(request, "text/html; charset=utf-8");
     esp_err_t error = httpd_resp_send_chunk(request, page_header, HTTPD_RESP_USE_STRLEN);
     if (error != ESP_OK) {
@@ -349,6 +380,7 @@ esp_err_t opencat_config_server_start(opencat_config_server_t *server)
         {.uri = "/api/config", .method = HTTP_PUT, .handler = config_put, .user_ctx = server},
         {.uri = "/api/config/import", .method = HTTP_PUT, .handler = config_put, .user_ctx = server},
         {.uri = "/api/config", .method = HTTP_DELETE, .handler = config_factory_reset, .user_ctx = server},
+        {.uri = "/api/logs", .method = HTTP_GET, .handler = logs_get, .user_ctx = server},
     };
     for (size_t index = 0; index < sizeof(routes) / sizeof(routes[0]); ++index) {
         error = httpd_register_uri_handler(server->http_server, &routes[index]);

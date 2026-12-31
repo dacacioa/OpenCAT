@@ -8,6 +8,7 @@
 #include "cat_router.h"
 #include "cat_tcp_service.h"
 #include "config_server.h"
+#include "opencat_debug_log.h"
 #include "nvs_flash.h"
 #include "wifi_service.h"
 #include "usb/usb_host.h"
@@ -271,6 +272,7 @@ static esp_err_t start_radio_serial(void)
 
 void app_main(void)
 {
+    opencat_debug_log_start();
     esp_err_t error = nvs_flash_init();
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "Could not initialize NVS: %s", esp_err_to_name(error));

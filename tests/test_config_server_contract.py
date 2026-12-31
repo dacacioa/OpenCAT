@@ -49,6 +49,18 @@ class ConfigServerContractTests(unittest.TestCase):
         config_get = SERVER_SOURCE[SERVER_SOURCE.index("static esp_err_t config_get"):SERVER_SOURCE.index("static esp_err_t config_put")]
         self.assertIn('"Cache-Control", "no-store"', config_get)
 
+    def test_debug_logs_are_authenticated_bounded_and_rendered_as_text(self):
+        logs_get = SERVER_SOURCE[
+            SERVER_SOURCE.index("static esp_err_t logs_get"):
+            SERVER_SOURCE.index("static esp_err_t page_get")
+        ]
+        self.assertIn("authorized(request)", logs_get)
+        self.assertIn('"Cache-Control", "no-store"', logs_get)
+        self.assertIn('.uri = "/api/logs", .method = HTTP_GET, .handler = logs_get', SERVER_SOURCE)
+        self.assertIn('id=\\"liveLogs\\"', SERVER_SOURCE)
+        self.assertIn("setInterval(refreshLogs,2000)", SERVER_SOURCE)
+        self.assertIn("pane.textContent=data.text", SERVER_SOURCE)
+
     def test_import_export_and_factory_reset_contracts_are_registered(self):
         self.assertIn('"/api/config/export"', SERVER_SOURCE)
         self.assertIn('"/api/config/import"', SERVER_SOURCE)

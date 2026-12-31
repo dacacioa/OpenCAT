@@ -77,6 +77,7 @@
    - [x] Add first-run WPA2 setup AP (`OpenCat`, Wi-Fi password `OpenCAT-Setup`) and editable `OpenCat` / `OpenCat` web credentials.
    - [x] Extend saved radio settings with profile, VID/PID, driver, interface, and serial framing; load them from NVS when the bridge starts.
    - [x] Add configuration page fields for saved radio and USB serial settings.
+   - [x] Add authenticated live debug logs with a bounded in-memory ring buffer.
    - [ ] Enumerate USB descriptors in bridge runtime, identify supported radios conservatively, and apply matching profiles on each connection/reboot.
    - [ ] Expose TCP services on the selected local network only after secure provisioning and add mDNS discovery.
    - [x] Add embedded configuration UI and HTTP Basic authentication for configuration reads and writes.

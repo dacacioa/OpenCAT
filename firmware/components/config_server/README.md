@@ -11,6 +11,7 @@ Routes:
 - `GET /api/status` — current firmware, USB, BLE, radio, and validation status.
 - `GET /api/config` — configuration with Wi-Fi and web passwords redacted.
 - `GET /api/config/export` — downloadable redacted JSON configuration backup.
+- `GET /api/logs` — newest retained debug log output, authenticated and not cached.
 - `PUT /api/config` — bounded JSON configuration update, requiring
   HTTP Basic authentication using the saved web username and password.
 - `PUT /api/config/import` — same bounded, validated JSON contract as config
@@ -27,7 +28,10 @@ configuration blobs older than version 3 are rejected and replaced by factory
 defaults because the saved web credentials and radio settings schema changed.
 
 The included HTML is a minimal status/setup page with QMX, IC-7300, and manual
-profile choices. The bridge starts an isolated WPA2 setup AP on first boot when
+profile choices and a live debug log panel. A bounded 8 KiB ring captures
+ESP-IDF log output; the page displays the newest 4 KiB and polls every two
+seconds while live refresh is enabled. Log text is rendered as text, not HTML.
+The bridge starts an isolated WPA2 setup AP on first boot when
 no Wi-Fi mode has been saved. Its SSID is `OpenCat` and its temporary Wi-Fi
 password is `OpenCAT-Setup`. The phone receives a DHCP address and opens
 `http://192.168.4.1/`; the page uses the `OpenCat` / `OpenCat` web login. The
