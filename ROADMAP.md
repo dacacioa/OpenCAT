@@ -81,15 +81,18 @@
    - [x] Extend saved radio settings with profile, VID/PID, driver, interface, and serial framing; load them from NVS when the bridge starts.
    - [x] Add configuration page fields for saved radio and USB serial settings.
    - [x] Add authenticated live debug logs with a bounded in-memory ring buffer.
-   - [ ] Enumerate USB descriptors in bridge runtime, identify supported radios conservatively, and apply matching profiles on each connection/reboot.
-   - [ ] Start newly gated TCP services from the app only after secure provisioning and verify local-network discovery on hardware.
+   - [x] Enumerate USB descriptors in bridge runtime, identify supported radios conservatively, and apply matching profiles on each connection/reboot when evidence is strong.
+   - [x] Handle radio disconnect/reconnect and keep CAT transports unavailable until a serial radio link is open.
+   - [x] Start raw CAT and supported read-only rigctld listeners only when saved opt-in settings are enabled and a radio serial link is open.
+   - [ ] Compile the latest runtime discovery and gated listener integration in ESP-IDF CI.
+   - [ ] Verify runtime enumeration, reconnect, and local-network discovery on hardware.
    - [x] Add embedded configuration UI and HTTP Basic authentication for configuration reads and writes.
 6. A documented rigctld-compatible subset.
    - [x] Add a host-tested read-only default-protocol command handler for frequency, mode, VFO, and supported-mode query responses.
    - [x] Add an ESP-IDF callback-backed TCP listener with client ownership and timeout handling.
    - [x] Add a portable QMX read-only rigctld callback and timed router transaction adapter with fragmented-response handling.
    - [x] Give rigctld its own CAT router owner identity, separate from raw TCP.
-   - [ ] Start the rigctld listener only after secure Wi-Fi provisioning is integrated.
+   - [x] Start the rigctld listener only when saved opt-in settings enable it, Wi-Fi is configured, and the resolved radio has a supported read-only backend.
    - [ ] Validate QMX backend behavior against a physical radio and installed Hamlib clients.
    - [ ] Validate against installed Hamlib clients.
 7. Hardware, security, and release readiness.

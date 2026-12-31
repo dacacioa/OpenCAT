@@ -17,16 +17,26 @@
 #include "usb_descriptor_parser.h"
 #include "radio_detection.h"
 #include "usb_serial.h"
+#include "esp_timer.h"
+#include "qmx_rigctld.h"
+#include "qmx_router_transaction.h"
+#include "icom_civ_rigctld.h"
+#include "icom_civ_router_transaction.h"
 #include "usb_serial_id.h"
 #include "esp_system.h"
 
 static const char *TAG = "opencat_bridge";
 static opencat_cat_router_t cat_router;
 static opencat_cat_tcp_service_t raw_cat_service;
+static opencat_cat_tcp_service_t rigctld_service;
 static portMUX_TYPE cat_router_mux = portMUX_INITIALIZER_UNLOCKED;
 static opencat_config_t bridge_config;
 static opencat_wifi_service_t wifi_service = OPENCAT_WIFI_SERVICE_INITIALIZER;
 static opencat_config_server_t config_server;
+static opencat_cat_router_transaction_t rigctld_transaction;
+static opencat_qmx_rigctld_context_t qmx_rigctld_context;
+static opencat_icom_civ_rigctld_context_t icom_rigctld_context;
+static char resolved_radio_profile[OPENCAT_CONFIG_PROFILE_CAPACITY];
 
 static void configure_first_run_ap(opencat_config_t *config)
 {
@@ -77,8 +87,8 @@ static SemaphoreHandle_t radio_serial_mutex;
 static QueueHandle_t usb_event_queue;
 static usb_device_handle_t tracked_usb_device;
 static usb_host_client_handle_t bridge_usb_client;
-static TaskHandle_t tcp_service_stop_task;
 static bool tcp_service_started;
+static bool rigctld_service_started;
 
 typedef struct {
     usb_host_client_event_t event;
@@ -295,45 +305,116 @@ static bool open_resolved_radio(uint8_t address, const usb_device_desc_t *device
     xSemaphoreGive(radio_serial_mutex);
 
     if (profile != NULL) {
+        (void)snprintf(resolved_radio_profile, sizeof(resolved_radio_profile), "%s",
+                       profile->profile_id);
         ESP_LOGI(TAG, "Detected radio profile %s (%s %s), confidence=%s, USB driver=%u interface=%u",
                  profile->profile_id, profile->manufacturer, profile->model,
                  opencat_detection_confidence_name(detection.confidence), (unsigned)driver,
                  interface_index);
     } else {
+        (void)snprintf(resolved_radio_profile, sizeof(resolved_radio_profile), "manual");
         ESP_LOGW(TAG, "Radio model remains unresolved; applying the saved manual USB serial configuration");
     }
     return true;
 }
 
-static void stop_raw_cat_service(void)
+static uint64_t rigctld_monotonic_ms(void *context)
 {
-    if (!tcp_service_started) {
-        return;
-    }
-    opencat_cat_tcp_service_stop(&raw_cat_service);
-    while (raw_cat_service.task != NULL) {
-        vTaskDelay(pdMS_TO_TICKS(10));
-    }
-    tcp_service_started = false;
+    (void)context;
+    return (uint64_t)esp_timer_get_time() / 1000U;
 }
 
-static void start_raw_cat_service(void)
+static void rigctld_delay_ms(uint32_t delay_ms, void *context)
 {
-    if (tcp_service_started) {
+    (void)context;
+    vTaskDelay(pdMS_TO_TICKS(delay_ms));
+}
+
+static int rigctld_radio_query(const char *line, char *response,
+                               size_t response_capacity, void *context)
+{
+    (void)context;
+    if (strcmp(resolved_radio_profile, "qmx") == 0) {
+        qmx_rigctld_context.transact = opencat_qmx_router_transaction;
+        qmx_rigctld_context.transaction_context = &rigctld_transaction;
+        qmx_rigctld_context.timeout_ms = OPENCAT_QMX_RIGCTLD_TIMEOUT_MS;
+        return opencat_qmx_rigctld_query(line, response, response_capacity,
+                                          &qmx_rigctld_context);
+    }
+    if (strcmp(resolved_radio_profile, "icom-ic7300") == 0) {
+        icom_rigctld_context.transact = opencat_icom_civ_router_transaction;
+        icom_rigctld_context.transaction_context = &rigctld_transaction;
+        icom_rigctld_context.radio_address = OPENCAT_ICOM_CIV_DEFAULT_RADIO_ADDRESS;
+        icom_rigctld_context.controller_address = OPENCAT_ICOM_CIV_DEFAULT_CONTROLLER_ADDRESS;
+        icom_rigctld_context.timeout_ms = OPENCAT_ICOM_CIV_RIGCTLD_TIMEOUT_MS;
+        return opencat_icom_civ_rigctld_query(line, response, response_capacity,
+                                               &icom_rigctld_context);
+    }
+    static const char unsupported[] = "RPRT -11\n";
+    if (response_capacity < sizeof(unsupported) - 1U) {
+        return -1;
+    }
+    memcpy(response, unsupported, sizeof(unsupported) - 1U);
+    return (int)(sizeof(unsupported) - 1U);
+}
+
+static void stop_tcp_service(opencat_cat_tcp_service_t *service, bool *started)
+{
+    if (!*started) {
         return;
     }
+    opencat_cat_tcp_service_stop(service);
+    while (service->task != NULL) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    *started = false;
+}
+
+static void stop_radio_tcp_services(void)
+{
+    stop_tcp_service(&raw_cat_service, &tcp_service_started);
+    stop_tcp_service(&rigctld_service, &rigctld_service_started);
+}
+
+static void start_configured_radio_tcp_services(void)
+{
     if (opencat_cat_tcp_service_init(&raw_cat_service, OPENCAT_TCP_PROTOCOL_RAW_CAT,
-                                     &cat_router, NULL, NULL) != 0) {
-        ESP_LOGE(TAG, "Could not initialize raw CAT TCP service");
+                                     &cat_router, NULL, NULL) == 0) {
+        const int configured = opencat_cat_tcp_service_apply_config(&raw_cat_service,
+                                                                    &bridge_config);
+        if (configured > 0 && opencat_cat_tcp_service_start(&raw_cat_service) == 0) {
+            tcp_service_started = true;
+            ESP_LOGI(TAG, "Configured raw CAT TCP service is listening on port %u",
+                     raw_cat_service.port);
+        } else if (configured == 0) {
+            ESP_LOGI(TAG, "Raw CAT TCP service is disabled in saved configuration");
+        } else {
+            ESP_LOGW(TAG, "Configured raw CAT TCP service could not start");
+        }
+    }
+
+    if (strcmp(resolved_radio_profile, "qmx") != 0 &&
+        strcmp(resolved_radio_profile, "icom-ic7300") != 0) {
+        if (bridge_config.rigctld_enabled != 0U) {
+            ESP_LOGW(TAG, "rigctld is enabled, but the detected/manual profile has no read-only backend");
+        }
         return;
     }
-    raw_cat_service.port = bridge_config.tcp_port;
-    if (opencat_cat_tcp_service_start(&raw_cat_service) != 0) {
-        ESP_LOGW(TAG, "Raw CAT TCP service could not start");
-        return;
+    if (opencat_cat_tcp_service_init(&rigctld_service,
+                                     OPENCAT_TCP_PROTOCOL_RIGCTLD_READ_ONLY,
+                                     &cat_router, rigctld_radio_query, NULL) == 0) {
+        const int configured = opencat_cat_tcp_service_apply_config(&rigctld_service,
+                                                                    &bridge_config);
+        if (configured > 0 && opencat_cat_tcp_service_start(&rigctld_service) == 0) {
+            rigctld_service_started = true;
+            ESP_LOGI(TAG, "Configured read-only rigctld service is listening on port %u",
+                     rigctld_service.port);
+        } else if (configured == 0) {
+            ESP_LOGI(TAG, "rigctld service is disabled in saved configuration");
+        } else {
+            ESP_LOGW(TAG, "Configured rigctld service could not start");
+        }
     }
-    tcp_service_started = true;
-    ESP_LOGI(TAG, "Loopback-only raw CAT TCP service is ready on port %u", raw_cat_service.port);
 }
 
 static void usb_host_client_events_task(void *argument)
@@ -410,7 +491,7 @@ static void inspect_and_resolve_device(uint8_t address)
 
     tracked_usb_device = device;
     if (open_resolved_radio(address, descriptor, manufacturer, product, &summary, &inventory)) {
-        start_raw_cat_service();
+        start_configured_radio_tcp_services();
         ESP_LOGI(TAG, "USB serial radio link is ready; discovery sent no CAT payloads or modem-control signals");
     } else {
         ESP_LOGW(TAG, "USB device is connected but unresolved; set radio profile, driver and interface in local setup, then reconnect USB");
@@ -447,7 +528,7 @@ static void usb_bridge_client_task(void *argument)
         } else if (event.event == USB_HOST_CLIENT_EVENT_DEV_GONE) {
             if (event.device == tracked_usb_device) {
                 ESP_LOGI(TAG, "Tracked USB radio disconnected; closing serial and releasing CAT ownership");
-                stop_raw_cat_service();
+                stop_radio_tcp_services();
                 radio_serial_close();
                 tracked_usb_device = NULL;
                 (void)usb_host_device_close(bridge_usb_client, event.device);
@@ -658,6 +739,10 @@ void app_main(void)
         ESP_LOGE(TAG, "Could not initialize CAT router synchronization");
         return;
     }
+    rigctld_transaction.router = &cat_router;
+    rigctld_transaction.monotonic_ms = rigctld_monotonic_ms;
+    rigctld_transaction.delay_ms = rigctld_delay_ms;
+    rigctld_transaction.clock_context = NULL;
     error = start_usb_discovery();
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "USB discovery could not start; BLE NUS remains available without CAT forwarding: %s",
