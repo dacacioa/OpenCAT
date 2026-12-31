@@ -15,6 +15,7 @@ Last updated: 2026-12-31
 - Portable C CAT router component with single-client ownership, bounded 256-byte directional queues, and partial-write backpressure semantics. BLE and TCP adapters are not connected yet.
 - ESP-IDF USB serial adapter API for generic CDC-ACM and Espressif CP210x VCP, with bounded receive chunks, timeout-based I/O, serial line coding, and RTS/DTR forced low. It is compiled into the component graph but not started by the diagnostic application.
 - Host-tested read-only rigctld default-protocol handler for frequency, mode, VFO, and supported-mode queries. It has no socket listener and is not yet a Hamlib-validated server.
+- ESP-IDF TCP socket service component for raw CAT (port 5000) and a callback-backed read-only rigctld subset (port 4532); both default to loopback binding. It is not started by the diagnostic firmware.
 - Host-side Icom CI-V simulator for read-only frequency/mode queries, packed BCD frequency encoding, and configurable controller/radio addresses.
 - Public installer: https://dacacioa.github.io/OpenCAT/
 - Development firmware manifest: https://dacacioa.github.io/OpenCAT/manifests/development.json
@@ -23,7 +24,8 @@ Last updated: 2026-12-31
 ## Build and tests
 
 - Firmware build: passed locally with ESP-IDF v5.5.2, target `esp32s3`; application size 0x3B9D0 bytes, with 0xC4630 bytes free in the 1 MiB app partition.
-- Unit tests: 15 Python-discovered host tests passed before USB adapter integration. These include portable C descriptor-parser and CAT-router tests, QMX and Icom simulators, and rigctld protocol-handler fixtures.
+- Unit tests: 16 Python-discovered host tests passed. These include portable C descriptor-parser, CAT-router, and BLE notification chunk tests; QMX and Icom simulators; and rigctld command/TCP fixtures.
+- The rigctld TCP host harness tests fragmented commands, multiple requests, and unsupported operations. ESP-IDF TCP component compilation must be confirmed by CI; no radio or hardware tests apply to the listener.
 - Site/manifest validation: passed against manifest generated from the actual ESP-IDF `flasher_args.json`; component offsets were read from build metadata and all three image SHA-256 values were checked.
 - Hardware tests: not run; Freenove N8R8 is unavailable.
 - GitHub Actions CI and Pages workflows passed for commit `0cf4124`. Public HTML, current manifest, application binary, and SHA-256 sidecar returned HTTP 200; all three remote firmware-part checksums matched.
@@ -36,6 +38,7 @@ Last updated: 2026-12-31
 - USB host peripheral pin routing and VBUS source/control are not configured per-board. Electrical design is unverified.
 - Driver detection currently identifies CDC communication/data interface classes only; no CP210x, FTDI, or CH34x driver is implemented.
 - The USB serial adapter is not yet wired into diagnostic or bridge runtime. The CP210x VCP component API does not expose USB address selection, so the current adapter is limited to one matching CP210x device. QMX and Icom simulators do not validate physical radio behavior. No bridge runtime or radio profile is active yet.
+- The raw TCP and rigctld ESP-IDF listeners are not started by the diagnostic app. The CAT router is not yet connected to USB serial or BLE. QMX and Icom simulators do not validate physical radio behavior. No radio profile or web configuration service is integrated.
 - Installer publishes only a development diagnostic image generated from actual `flasher_args.json` data. It is not hardware tested and must not be used with a radio before electrical validation.
 - All compatibility and hardware status remains planned/unverified.
 
