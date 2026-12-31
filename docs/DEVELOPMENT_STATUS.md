@@ -6,6 +6,7 @@ Last updated: 2026-12-31
 
 - Public repository initialized for OpenCAT development.
 - ESP-IDF 5.5.2 baseline and ESP32-S3 firmware project skeleton.
+- ESP-IDF component manifest pins Espressif USB Host CDC-ACM v2.5.0 and CP210x VCP v2.2.0; these dependencies are not yet wired into application transports.
 - Passive USB Host diagnostic application. It queues host events, reports device VID/PID and interface/endpoint descriptors, and does not issue CAT payloads or manipulate radio control signals.
 - Portable C configuration-descriptor parser reports interfaces, endpoints, and CDC communication/data class indicators. It rejects truncated and malformed descriptor streams.
 - Static GitHub Pages installer with ESP Web Tools, development-channel selection, and explicit unavailable-image state.

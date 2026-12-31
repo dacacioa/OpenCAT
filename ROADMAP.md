@@ -34,6 +34,7 @@
    - [x] Add a host simulator for the documented read-only `FA;`, `MD;`, and `IF;` query subset.
    - [x] Test fragmented/coalesced CAT byte streams and malformed or unsupported commands.
    - [x] Add a portable single-owner CAT router with bounded byte queues and host tests.
+   - [x] Pin Espressif CDC-ACM and CP210x host components for the upcoming adapter integration.
    - [ ] Implement and compile the ESP-IDF CDC-ACM CAT adapter.
    - [ ] Validate QMX USB identity, serial settings, and read-only responses with hardware.
 2. BLE Nordic UART Service bridge and HaLo compatibility validation.
