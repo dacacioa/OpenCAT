@@ -45,3 +45,10 @@ opencat_usb_parse_result_t opencat_usb_parse_configuration(
     opencat_usb_descriptor_summary_t *summary,
     opencat_usb_descriptor_visitor_t visitor,
     void *visitor_context);
+
+/* Convert a USB UTF-16LE string descriptor to printable ASCII for logs and profile matching. */
+opencat_usb_parse_result_t opencat_usb_string_descriptor_to_ascii(
+    const uint8_t *descriptor_bytes,
+    size_t descriptor_buffer_length,
+    char *destination,
+    size_t destination_capacity);

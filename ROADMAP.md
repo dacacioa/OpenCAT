@@ -15,7 +15,8 @@
 - [x] Confirm the same build passes in GitHub Actions.
 - [x] Extract portable configuration descriptor parsing and CDC class classification.
 - [x] Add host fixtures for valid CDC/composite descriptors and malformed descriptor boundaries.
-- [ ] Retrieve and verify manufacturer/product string contents with real USB peripherals.
+   - [x] Retrieve manufacturer/product strings in passive diagnostic firmware and feed them to conservative profile matching.
+   - [ ] Verify string contents and profile matches with real USB peripherals.
 - [ ] Validate VBUS circuitry and enumeration using test peripherals.
 - [x] Publish downloadable development diagnostic firmware after a successful build.
 

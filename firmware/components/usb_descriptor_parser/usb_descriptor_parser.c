@@ -8,6 +8,7 @@
 #define USB_CONFIGURATION_DESCRIPTOR_MIN_LENGTH 9U
 #define USB_INTERFACE_DESCRIPTOR_MIN_LENGTH 9U
 #define USB_ENDPOINT_DESCRIPTOR_MIN_LENGTH 7U
+#define USB_DESCRIPTOR_TYPE_STRING 0x03U
 
 static uint16_t read_le16(const uint8_t *bytes)
 {
@@ -105,4 +106,34 @@ opencat_usb_parse_result_t opencat_usb_parse_configuration(
         offset += descriptor_length;
     }
     return offset == total_length ? OPENCAT_USB_PARSE_OK : OPENCAT_USB_PARSE_MALFORMED;
+}
+
+opencat_usb_parse_result_t opencat_usb_string_descriptor_to_ascii(
+    const uint8_t *descriptor_bytes,
+    size_t descriptor_buffer_length,
+    char *destination,
+    size_t destination_capacity)
+{
+    if (descriptor_bytes == NULL || destination == NULL || destination_capacity == 0U) {
+        return OPENCAT_USB_PARSE_INVALID_ARGUMENT;
+    }
+    destination[0] = '\0';
+    if (descriptor_buffer_length < 2U || descriptor_bytes[0] < 2U ||
+        descriptor_bytes[0] > descriptor_buffer_length ||
+        descriptor_bytes[1] != USB_DESCRIPTOR_TYPE_STRING ||
+        ((descriptor_bytes[0] - 2U) % 2U) != 0U) {
+        return OPENCAT_USB_PARSE_MALFORMED;
+    }
+
+    const size_t character_count = (descriptor_bytes[0] - 2U) / 2U;
+    if (character_count >= destination_capacity) {
+        return OPENCAT_USB_PARSE_MALFORMED;
+    }
+    for (size_t index = 0; index < character_count; ++index) {
+        const uint16_t code_point = (uint16_t)descriptor_bytes[2U + index * 2U] |
+                                    ((uint16_t)descriptor_bytes[3U + index * 2U] << 8U);
+        destination[index] = code_point >= 0x20U && code_point <= 0x7eU ? (char)code_point : '?';
+    }
+    destination[character_count] = '\0';
+    return OPENCAT_USB_PARSE_OK;
 }

@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "usb_descriptor_parser.h"
 
@@ -125,12 +126,37 @@ static void test_invalid_arguments(void)
            OPENCAT_USB_PARSE_INVALID_ARGUMENT);
 }
 
+static void test_string_descriptor_conversion(void)
+{
+    const uint8_t product[] = {16, 3, 'Q', 0, 'R', 0, 'P', 0, ' ', 0, 'Q', 0, 'M', 0, 'X', 0};
+    char text[32];
+    assert(opencat_usb_string_descriptor_to_ascii(product, sizeof(product), text, sizeof(text)) ==
+           OPENCAT_USB_PARSE_OK);
+    assert(strcmp(text, "QRP QMX") == 0);
+
+    const uint8_t non_ascii[] = {6, 3, 'A', 0, 0xE9, 0};
+    assert(opencat_usb_string_descriptor_to_ascii(non_ascii, sizeof(non_ascii), text, sizeof(text)) ==
+           OPENCAT_USB_PARSE_OK);
+    assert(strcmp(text, "A?") == 0);
+
+    const uint8_t odd_length[] = {5, 3, 'A', 0, 'B'};
+    assert(opencat_usb_string_descriptor_to_ascii(odd_length, sizeof(odd_length), text, sizeof(text)) ==
+           OPENCAT_USB_PARSE_MALFORMED);
+    const uint8_t wrong_type[] = {4, 2, 'A', 0};
+    assert(opencat_usb_string_descriptor_to_ascii(wrong_type, sizeof(wrong_type), text, sizeof(text)) ==
+           OPENCAT_USB_PARSE_MALFORMED);
+    const uint8_t too_long[] = {6, 3, 'A', 0, 'B', 0};
+    assert(opencat_usb_string_descriptor_to_ascii(too_long, sizeof(too_long), text, 2) ==
+           OPENCAT_USB_PARSE_MALFORMED);
+}
+
 int main(void)
 {
     test_valid_cdc_configuration();
     test_composite_and_unknown_descriptors();
     test_malformed_descriptors();
     test_invalid_arguments();
+    test_string_descriptor_conversion();
     puts("USB descriptor parser tests passed.");
     return 0;
 }

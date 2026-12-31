@@ -11,6 +11,7 @@
 #include "freertos/task.h"
 #include "usb/usb_host.h"
 #include "usb_descriptor_parser.h"
+#include "radio_detection.h"
 
 static const char *TAG = "opencat_usb_diag";
 static QueueHandle_t event_queue;
@@ -96,6 +97,40 @@ static void report_device(usb_host_client_handle_t client, uint8_t address)
              device_descriptor->iManufacturer, device_descriptor->iProduct,
              device_descriptor->iSerialNumber, device_descriptor->bNumConfigurations);
 
+    char manufacturer[64] = "";
+    char product[64] = "";
+    usb_device_info_t device_info = {0};
+    err = usb_host_device_info(device, &device_info);
+    if (err == ESP_OK) {
+        if (device_info.str_desc_manufacturer != NULL) {
+            const uint8_t *bytes = device_info.str_desc_manufacturer->val;
+            (void)opencat_usb_string_descriptor_to_ascii(bytes, bytes[0], manufacturer, sizeof(manufacturer));
+        }
+        if (device_info.str_desc_product != NULL) {
+            const uint8_t *bytes = device_info.str_desc_product->val;
+            (void)opencat_usb_string_descriptor_to_ascii(bytes, bytes[0], product, sizeof(product));
+        }
+        ESP_LOGI(TAG, "USB manufacturer='%s' product='%s'", manufacturer, product);
+    } else {
+        ESP_LOGW(TAG, "Could not read USB string descriptors: %s", esp_err_to_name(err));
+    }
+
+    const opencat_radio_observation_t observation = {
+        .usb_vendor_id = device_descriptor->idVendor,
+        .usb_product_id = device_descriptor->idProduct,
+        .usb_manufacturer = manufacturer,
+        .usb_product = product,
+        .cat_identification = NULL,
+    };
+    const opencat_radio_detection_t detection = opencat_radio_detect(&observation);
+    if (detection.profile != NULL) {
+        ESP_LOGI(TAG, "Passive radio profile candidate: %s (%s %s), confidence=%s",
+                 detection.profile->profile_id, detection.profile->manufacturer,
+                 detection.profile->model, opencat_detection_confidence_name(detection.confidence));
+    } else {
+        ESP_LOGI(TAG, "No radio model identified from passive USB identity (serial chipset identity is not a radio model)");
+    }
+
     const usb_config_desc_t *configuration = NULL;
     err = usb_host_get_active_config_descriptor(device, &configuration);
     if (err == ESP_OK && configuration != NULL) {
@@ -114,7 +149,6 @@ static void report_device(usb_host_client_handle_t client, uint8_t address)
         ESP_LOGW(TAG, "Could not read active configuration descriptor: %s", esp_err_to_name(err));
     }
 
-    ESP_LOGI(TAG, "String descriptors are not requested during passive discovery");
     ESP_LOGI(TAG, "No USB payloads, CAT commands, PTT, CW, RTS or DTR signals are sent");
     open_device = device;
 }
