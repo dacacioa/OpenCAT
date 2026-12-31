@@ -6,7 +6,7 @@ The project has a passive USB Host diagnostic image for the Freenove ESP32-S3-WR
 
 ## Project status
 
-The passive diagnostic firmware is available on the public [installer site](https://dacacioa.github.io/OpenCAT/) as a development build. It is not hardware tested and is not a stable release. See [the development status](docs/DEVELOPMENT_STATUS.md) and [the roadmap](ROADMAP.md).
+Passive USB diagnostics and a development bridge image are selected separately on the public [installer site](https://dacacioa.github.io/OpenCAT/) after the updated Pages workflow passes. Neither image is hardware tested or a stable release. The bridge image still requires manual radio settings when automatic identification cannot resolve the device. See [the development status](docs/DEVELOPMENT_STATUS.md) and [the roadmap](ROADMAP.md).
 
 ## Quick start
 

@@ -20,9 +20,14 @@
   <main>
     <section class="panel" aria-labelledby="install-heading">
       <h2 id="install-heading">Firmware installer</h2>
-      <p>The first firmware image is being built and reviewed. Installation will appear here after a reproducible ESP-IDF build and manifest validation.</p>
+      <p>Select the diagnostic or bridge development image. Images appear only after ESP-IDF CI builds the firmware and validates its flash manifest and checksums.</p>
       <p class="status" id="firmware-status" role="status">No firmware is currently available to install.</p>
       <div id="installer" hidden>
+        <label for="firmware-type">Firmware image</label>
+        <select id="firmware-type" aria-label="Firmware image">
+          <option value="diagnostics">USB diagnostics</option>
+          <option value="bridge">OpenCAT bridge</option>
+        </select>
         <label for="firmware-channel">Firmware channel</label>
         <select id="firmware-channel" aria-label="Firmware channel"></select>
         <esp-web-install-button id="install-button" manifest=""></esp-web-install-button>
@@ -37,9 +42,19 @@
         <li>Select the exact board and firmware channel when an image is available.</li>
         <li>Choose the matching serial port in the browser installer.</li>
         <li>Follow the displayed bootloader and recovery instructions.</li>
-        <li>Complete the electrical checks before connecting a transceiver to USB-OTG.</li>
+        <li>For the diagnostics image, connect only inexpensive USB test devices until electrical checks are complete.</li>
+        <li>Only after VBUS and protection checks, connect a transceiver to USB-OTG.</li>
       </ol>
-      <p>Initial firmware is diagnostic-only. It must not send CAT commands or activate PTT, CW, RTS, or DTR during device discovery.</p>
+      <h3>First-run bridge setup</h3>
+      <ol>
+        <li>Install the development bridge image from a desktop Chrome or Edge browser.</li>
+        <li>After boot, join the Wi-Fi network <strong>OpenCat</strong> (password <code>OpenCAT-Setup</code>).</li>
+        <li>Open <code>http://192.168.4.1/</code> and sign in with <code>OpenCat</code> / <code>OpenCat</code>.</li>
+        <li>Use the embedded configuration page to set radio serial identity/settings and optional Wi-Fi mode. Change the default web password before using a shared network.</li>
+        <li>Use HaLo on iPhone to connect to the BLE device named <code>OpenCAT</code> with the Nordic UART profile.</li>
+      </ol>
+      <p>The bridge image is a development build. Runtime radio auto-detection and hot-plug recovery are still under development. Until those are implemented, radio VID/PID and serial settings may need manual entry. Transparent CAT forwarding can carry commands that make a radio transmit. No physical radio or electrical validation has been completed.</p>
+      <p>The USB diagnostics image remains passive and sends no CAT commands or control-line changes during discovery.</p>
     </section>
 
     <section class="grid" aria-label="Project information">

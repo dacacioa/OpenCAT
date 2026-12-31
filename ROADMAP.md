@@ -26,6 +26,8 @@
 - [x] Add manifest validation and publication workflow skeleton.
 - [x] Build diagnostic firmware locally and validate a manifest generated from actual `flasher_args.json` offsets.
 - [x] Build in the Pages workflow and publish a development channel image.
+- [x] Add a separate bridge build and development manifest generated from that build's own `flasher_args.json`.
+- [x] Keep diagnostic and bridge image choices separate in the Pages installer, with no stable bridge channel.
 - [x] Enable GitHub Pages and verify deployed page, manifest, firmware, and checksum URLs.
 - [ ] Verify installation and recovery on supported hardware.
 

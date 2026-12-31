@@ -13,7 +13,8 @@ def main() -> int:
     parser.add_argument("--build-dir", type=Path, required=True)
     parser.add_argument("--web-dir", type=Path, required=True)
     parser.add_argument("--version", required=True)
-    parser.add_argument("--summary", default="OpenCAT passive USB Host diagnostic firmware.")
+    parser.add_argument("--variant", choices=("diagnostics", "bridge"), default="diagnostics")
+    parser.add_argument("--summary")
     args = parser.parse_args()
 
     build_dir = args.build_dir.resolve()
@@ -28,6 +29,8 @@ def main() -> int:
         raise SystemExit("flasher_args.json must contain bootloader, partition table, and application images")
 
     output_dir = web_dir / "firmware" / "development"
+    if args.variant == "bridge":
+        output_dir = output_dir / "bridge"
     output_dir.mkdir(parents=True, exist_ok=True)
     parts = []
     checksums = []
@@ -39,19 +42,25 @@ def main() -> int:
         destination = output_dir / Path(relative_file).name
         shutil.copy2(source, destination)
         digest = hashlib.sha256(destination.read_bytes()).hexdigest()
-        parts.append({"path": f"../firmware/development/{destination.name}", "offset": offset})
+        relative_output = destination.relative_to(web_dir)
+        parts.append({"path": f"../{relative_output.as_posix()}", "offset": offset})
         checksums.append(f"{digest}  {destination.name}")
 
+    is_bridge = args.variant == "bridge"
     manifest = {
         "$schema": "https://esphome.github.io/esp-web-tools/manifest.schema.json",
-        "name": "OpenCAT USB Diagnostics",
+        "name": "OpenCAT Bridge" if is_bridge else "OpenCAT USB Diagnostics",
         "version": args.version,
-        "summary": args.summary,
+        "summary": args.summary or (
+            "Development BLE CAT bridge; USB radio settings may require manual setup."
+            if is_bridge else "Development passive USB Host diagnostics."
+        ),
         "release_url": "https://github.com/dacacioa/OpenCAT/actions",
         "new_install_prompt_erase": True,
         "builds": [{"chipFamily": "ESP32-S3", "serialType": "uart", "parts": parts}],
     }
-    manifest_path = web_dir / "manifests" / "development.json"
+    manifest_name = "development-bridge.json" if is_bridge else "development.json"
+    manifest_path = web_dir / "manifests" / manifest_name
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     (output_dir / "SHA256SUMS").write_text("\n".join(checksums) + "\n", encoding="utf-8")

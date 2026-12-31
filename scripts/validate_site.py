@@ -31,7 +31,7 @@ def main() -> int:
         if '<html lang="en">' not in content:
             fail("The website must declare English as its document language")
         installer_source = installer_script.read_text(encoding="utf-8") if installer_script.is_file() else ""
-        if "No firmware is currently available to install." not in installer_source:
+        if "currently available" not in installer_source:
             fail("The site must clearly show unavailable firmware until a real image exists")
         if "dacacioa/OpenCAT" not in content:
             fail("The website should link to the OpenCAT repository")
@@ -48,6 +48,17 @@ def main() -> int:
         project_information = content.find('aria-label="Project information"')
         if not (0 <= firmware_section < installation_guide < project_information):
             fail("The installation guide must appear directly after the firmware installer")
+        if 'id="firmware-type"' not in content:
+            fail("The installer must provide a diagnostic/bridge image selector")
+        for required_setup_text in ("OpenCAT-Setup", "http://192.168.4.1/", "OpenCAT"):
+            if required_setup_text not in content:
+                fail(f"The bridge setup guide is missing {required_setup_text!r}")
+    if installer_script.is_file():
+        source = installer_script.read_text(encoding="utf-8")
+        if 'type === "bridge" ? "-bridge"' not in source:
+            fail("The installer must map bridge images to the dedicated bridge manifest")
+        if '"development"' not in source or '"stable"' not in source:
+            fail("The installer must keep development and stable channels distinct")
 
     manifests = sorted((WEB / "manifests").glob("*.json")) if (WEB / "manifests").exists() else []
     for path in manifests:
