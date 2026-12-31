@@ -7,6 +7,7 @@
 #include "freertos/queue.h"
 #include "usb/cdc_acm_host.h"
 #include "usb/vcp_cp210x.h"
+#include "usb/vcp_ftdi.h"
 
 typedef struct {
     size_t length;
@@ -35,7 +36,8 @@ static bool valid_config(const opencat_usb_serial_config_t *config)
            config->line.data_bits <= 8 && (config->line.stop_bits == 1 || config->line.stop_bits == 2) &&
            config->line.parity <= 2 &&
            (config->driver == OPENCAT_USB_SERIAL_CDC_ACM ||
-            config->driver == OPENCAT_USB_SERIAL_CP210X);
+            config->driver == OPENCAT_USB_SERIAL_CP210X ||
+            config->driver == OPENCAT_USB_SERIAL_FTDI);
 }
 
 esp_err_t opencat_usb_serial_driver_install(void)
@@ -88,6 +90,14 @@ esp_err_t opencat_usb_serial_open(const opencat_usb_serial_config_t *config,
         } else {
             err = cp210x_vcp_open(config->product_id, config->interface_index,
                                   &device_config, &device->handle);
+        }
+    } else if (config->driver == OPENCAT_USB_SERIAL_FTDI) {
+        if (config->vendor_id != FTDI_VID ||
+            (config->product_id != FT232_PID && config->product_id != FT231_PID)) {
+            err = ESP_ERR_INVALID_ARG;
+        } else {
+            err = ftdi_vcp_open(config->product_id, config->interface_index,
+                                &device_config, &device->handle);
         }
     } else {
         const cdc_acm_host_open_config_t open_config = {

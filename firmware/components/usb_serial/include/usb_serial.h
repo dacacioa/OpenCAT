@@ -13,6 +13,7 @@
 typedef enum {
     OPENCAT_USB_SERIAL_CDC_ACM,
     OPENCAT_USB_SERIAL_CP210X,
+    OPENCAT_USB_SERIAL_FTDI,
 } opencat_usb_serial_driver_t;
 
 typedef struct {

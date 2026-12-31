@@ -38,7 +38,8 @@
    - [x] Add optional router synchronization callbacks, a FreeRTOS portMUX in bridge mode, and concurrent host ownership/ordering tests.
    - [x] Pin Espressif CDC-ACM and CP210x host components for the upcoming adapter integration.
    - [x] Add an ESP-IDF serial adapter API with safe line-control defaults.
-   - [x] Implement the ESP-IDF CDC-ACM and CP210x adapter; compile verified in the diagnostic/bridge CI matrix.
+   - [x] Implement the ESP-IDF CDC-ACM, CP210x, and FTDI adapter paths with safe line-control defaults.
+   - [ ] Compile the FTDI dependency and adapter in the diagnostic/bridge CI matrix.
    - [ ] Validate QMX USB identity, serial settings, and read-only responses with hardware.
 2. BLE Nordic UART Service bridge and HaLo compatibility validation.
    - [x] Add an ESP-IDF NUS component with standard UUIDs, bounded RX, MTU-aware notifications, and start/stop lifecycle.
@@ -58,7 +59,10 @@
 4. Additional profiles, detection, and USB serial drivers.
    - [x] Add a portable profile registry and conservative passive evidence matcher for QMX and IC-7300 profile metadata.
    - [x] Wire passive USB manufacturer/product string evidence into conservative profile candidate reporting; do not identify a radio from a shared serial chipset.
-   - [ ] Add FTDI and CH34x driver support after dependency/API and license review.
+   - [x] Pin and integrate FT232/FT231 through Espressif's Apache-2.0 USB Host VCP component.
+   - [ ] Review the CH34x component license and add its VCP adapter if compatible.
+   - [ ] Verify FTDI and CH34x operation with physical adapters before marking either hardware-tested.
+   - [ ] Add CH34x driver support after dependency/API and license review.
 5. Wi-Fi, raw CAT TCP, and local configuration.
    - [x] Add ESP-IDF raw CAT and read-only rigctld TCP service components with loopback-only defaults.
    - [x] Add embedded HTTP status/configuration service and NVS-backed settings validation.
