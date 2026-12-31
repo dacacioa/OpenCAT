@@ -1,5 +1,6 @@
 #include "config_server.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "cJSON.h"
@@ -284,14 +285,19 @@ static esp_err_t logs_get(httpd_req_t *request)
         httpd_resp_set_status(request, "401 Unauthorized");
         return httpd_resp_sendstr(request, "Unauthorized");
     }
-    char logs[4096];
-    const size_t length = opencat_debug_log_snapshot(logs, sizeof(logs));
+    char *logs = malloc(4096U);
+    if (logs == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    const size_t length = opencat_debug_log_snapshot(logs, 4096U);
     cJSON *root = cJSON_CreateObject();
     if (root == NULL) {
+        free(logs);
         return ESP_ERR_NO_MEM;
     }
     cJSON_AddStringToObject(root, "text", logs);
     cJSON_AddNumberToObject(root, "bytes", (double)length);
+    free(logs);
     char *body = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
     if (body == NULL) {

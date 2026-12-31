@@ -1,5 +1,6 @@
 #include "opencat_debug_log.h"
 
+#include <stdbool.h>
 #include <stdarg.h>
 #include <stdio.h>
 
@@ -8,6 +9,7 @@
 #define OPENCAT_DEBUG_LOG_LINE_CAPACITY 512U
 
 static vprintf_like_t previous_log_sink;
+static bool sink_started;
 
 static int capturing_log_sink(const char *format, va_list arguments)
 {
@@ -36,7 +38,8 @@ static int capturing_log_sink(const char *format, va_list arguments)
 
 void opencat_debug_log_start(void)
 {
-    if (previous_log_sink == NULL) {
+    if (!sink_started) {
         previous_log_sink = esp_log_set_vprintf(capturing_log_sink);
+        sink_started = true;
     }
 }
