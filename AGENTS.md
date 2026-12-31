@@ -1,0 +1,69 @@
+# OpenCAT Agent Instructions
+
+## Mission and language
+
+OpenCAT is a universal wireless CAT bridge for amateur radio transceivers. Everything added to this repository must be in English: source, identifiers, comments, documentation, tests, logs, commit messages, website content, and GitHub content.
+
+## Start each session
+
+1. Read `AGENTS.md`, `docs/PROJECT_SPEC.md`, `ROADMAP.md`, and `docs/DEVELOPMENT_STATUS.md`.
+2. Inspect `git status`, recent commits, and the affected code before editing.
+3. Preserve existing work and extend existing abstractions instead of duplicating them.
+4. Report uncertainty and distinguish planned, simulator-tested, and hardware-tested behavior.
+
+## Architecture principles
+
+- ESP-IDF is the primary firmware framework; do not introduce Arduino as the firmware base.
+- Keep portable CAT, detection, and routing logic separate from ESP-IDF adapters.
+- Keep board-specific USB VBUS and GPIO behavior in board support. Never assume a board can source USB VBUS safely.
+- Use explicit ownership, bounded buffers, timeouts, and ordered byte streams.
+- Never activate PTT, CW, RTS, or DTR during discovery.
+- Do not probe unknown radios indiscriminately. Begin with passive USB descriptor inspection.
+- BLE NUS remains a standard transparent byte transport. Management features use a separate service.
+- Do not claim transmission blocking, electrical safety, radio compatibility, or hardware validation without evidence.
+- Pin toolchain and component versions. Document licenses and security-relevant changes.
+
+## Coding standards
+
+- Use the repository's `.clang-format` and `.clang-tidy` configuration when present.
+- C code uses explicit-width integer types, checked ESP-IDF return values, bounded buffers, and descriptive names.
+- Keep callbacks short; send work to a task through a bounded queue.
+- Do not log credentials, tokens, or radio payloads by default.
+- Use Python standard library for host tooling unless a dependency is justified and pinned.
+- Every test must be deterministic and must not require radio hardware unless categorized as a hardware test.
+
+## Build and verification
+
+Firmware baseline: ESP-IDF `v5.5.2`, target `esp32s3`.
+
+```sh
+cd firmware
+. "$IDF_PATH/export.sh"
+idf.py set-target esp32s3
+idf.py build
+```
+
+Host checks:
+
+```sh
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+python3 scripts/validate_site.py
+```
+
+Run checks affected by the change and report exact results. Hardware validation requires actual hardware and must never be inferred from a successful compile.
+
+## Hardware safety
+
+Read `docs/hardware/electrical-safety.md` before changing USB Host power, pin, or board configuration. Initial discovery must be passive. Software cannot verify USB VBUS voltage, overcurrent protection, reverse-current protection, backfeeding, or isolation. Never flash or electrically test a connected device without explicit user authorization.
+
+## Git workflow
+
+- Use small, focused commits with English imperative subjects.
+- Keep generated build outputs out of source control.
+- Do not push firmware binaries to a stable channel or call a build stable without required validation.
+- Do not modify or submit changes to third-party repositories without authorization.
+- Update `ROADMAP.md` and `docs/DEVELOPMENT_STATUS.md` at milestone boundaries.
+
+## Next milestone
+
+Complete Phase 0 and the host-verifiable parts of Phase 1/2. Confirm a reproducible ESP-IDF build, passive USB descriptor inspection, manifest validation, and Pages deployment. Stop and document the exact hardware validation steps when physical testing becomes necessary.

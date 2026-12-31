@@ -1,0 +1,31 @@
+# Radio Compatibility Matrix
+
+No radio has been hardware tested by OpenCAT yet. Compatibility categories: **Planned**, **Theoretical compatibility**, **Simulator tested**, **Hardware tested**, and **Fully validated**. Do not promote a radio based on USB chipset or CAT identification response alone.
+
+| Manufacturer | Model | USB interface / driver | CAT protocol | Adapter | Auto-detection | Status | Known limitations |
+|---|---|---|---|---|---|---|---|
+| QRP Labs | QMX | USB CDC-ACM planned | Kenwood-compatible ASCII CAT | None expected | Product string plus interfaces; safe CAT query only after validation | Planned | CAT ID may report TS-480 compatibility; do not use that response as model identity. |
+| Icom | IC-7300 | USB serial; CP210x support planned | Binary CI-V | None expected | USB identity and configured CI-V address | Planned | Default CI-V address 0x94; baud rate must be configured/verified. |
+| QRP Labs | QMX+ | To verify | To verify | To verify | To design | Planned | No documentation reviewed for implementation yet. |
+| QRP Labs | QDX | To verify | To verify | To verify | To design | Planned | No documentation reviewed for implementation yet. |
+| Icom | IC-705 | To verify | CI-V expected | To verify | To design | Planned | Verify USB interface and serial parameters. |
+| Icom | IC-7100 | To verify | CI-V expected | To verify | To design | Planned | Verify USB interface and serial parameters. |
+| Icom | IC-7610 | To verify | CI-V expected | To verify | To design | Planned | Verify USB interface and serial parameters. |
+| Icom | IC-9700 | To verify | CI-V expected | To verify | To design | Planned | Verify USB interface and serial parameters. |
+| Icom | IC-706MKIIG | USB CI-V adapter | CI-V | Required | Adapter identity only | Planned | Needs a separately selected and electrically verified adapter. |
+| Yaesu | FT-891 | To verify | To verify | To verify | To design | Planned | No interface verified. |
+| Yaesu | FT-710 | To verify | To verify | To verify | To design | Planned | No interface verified. |
+| Yaesu | FT-991A | To verify | To verify | To verify | To design | Planned | No interface verified. |
+| Yaesu | FTDX10 | To verify | To verify | To verify | To design | Planned | No interface verified. |
+| Kenwood | TS-590SG | To verify | Kenwood ASCII expected | To verify | To design | Planned | No interface verified. |
+| Kenwood | TS-890S | To verify | Kenwood ASCII expected | To verify | To design | Planned | No interface verified. |
+| Elecraft | KX2 | To verify | To verify | To verify | To design | Planned | No interface verified. |
+| Elecraft | KX3 | To verify | To verify | To verify | To design | Planned | No interface verified. |
+| Elecraft | K4 | To verify | To verify | To verify | To design | Planned | No interface verified. |
+| Xiegu | G90 | To verify | To verify | To verify | To design | Planned | No interface verified. |
+| Xiegu | X6100 | To verify | To verify | To verify | To design | Planned | No interface verified. |
+| Multiple | uSDX-compatible radios | To verify | To verify | To verify | To design | Planned | Model and firmware differences require profile-specific validation. |
+
+## Recording a validation result
+
+Record radio and firmware revision, board revision, cable/adapter, USB VID/PID and strings, serial settings, CAT transcript or simulator fixture, test date, firmware commit, exercised read/write operations, and any safety constraints. Do not log secrets or station-specific personal data. A simulator result is not a hardware result.

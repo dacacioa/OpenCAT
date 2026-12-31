@@ -1,0 +1,40 @@
+# OpenCAT
+
+OpenCAT is an open-source wireless CAT bridge for amateur radio transceivers. The project is designed around one ESP-IDF firmware architecture, a USB Host radio connection, and independent BLE and Wi-Fi transports.
+
+The first development milestone is a passive USB Host diagnostic image for the Freenove ESP32-S3-WROOM FNK0085 N8R8. It reports USB device and interface descriptors without sending CAT data or changing radio control lines. The firmware and the board's USB VBUS circuit have not been physically validated. Do not connect a radio until the electrical checks in [the hardware safety guide](docs/hardware/electrical-safety.md) are complete.
+
+## Project status
+
+The repository foundation and passive diagnostic firmware are in development. No radio, board, installer, or firmware image is marked hardware validated or stable. See [the development status](docs/DEVELOPMENT_STATUS.md) and [the roadmap](ROADMAP.md).
+
+## Quick start
+
+The project pins ESP-IDF 5.5.2 for the first firmware target. Install the ESP-IDF toolchain for that release, activate its environment, and run:
+
+```sh
+cd firmware
+idf.py set-target esp32s3
+idf.py build
+```
+
+To run host-side checks:
+
+```sh
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+python3 scripts/validate_site.py
+```
+
+For complete setup and future-agent instructions, read [the development environment guide](docs/DEVELOPMENT_ENVIRONMENT.md) and [AGENTS.md](AGENTS.md). For board safety, read the hardware guide before connecting USB peripherals.
+
+## Initial connection model
+
+```text
+iPhone / logging application -- BLE NUS -- OpenCAT ESP32-S3 -- USB Host -- radio
+```
+
+USB audio, digital-mode processing, and remote transmission control are outside the initial diagnostic milestone. Transparent CAT forwarding can carry radio commands; do not assume it prevents transmission.
+
+## License
+
+OpenCAT project files are licensed under Apache-2.0. Third-party components retain their own licenses; see [the dependency and licensing notes](docs/architecture/dependencies.md).

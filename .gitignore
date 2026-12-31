@@ -1,0 +1,13 @@
+build/
+managed_components/
+sdkconfig
+sdkconfig.old
+dependencies.lock
+__pycache__/
+*.py[cod]
+.DS_Store
+.venv/
+dist/
+web/firmware/
+web/manifests/development.json
+web/manifests/stable.json
