@@ -30,4 +30,4 @@ jobs:
           esp_idf_version: v5.5.2
           target: esp32s3
           path: firmware
-          command: idf.py build && idf.py -B build-bridge -D SDKCONFIG_DEFAULTS=sdkconfig.bridge.defaults build
+          command: idf.py build && idf.py -B build-bridge -D SDKCONFIG_DEFAULTS=sdkconfig.bridge.defaults build && idf.py -B build-bridge-auto -D SDKCONFIG_DEFAULTS=sdkconfig.bridge.auto.defaults build
