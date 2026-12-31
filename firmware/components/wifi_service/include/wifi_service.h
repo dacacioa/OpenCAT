@@ -11,6 +11,7 @@
 #include "opencat_wifi_policy.h"
 
 #define OPENCAT_WIFI_RECONNECT_LIMIT 5U
+#define OPENCAT_WIFI_SERVICE_INITIALIZER {0}
 
 typedef struct {
     esp_netif_t *netif;

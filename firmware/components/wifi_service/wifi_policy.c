@@ -15,8 +15,9 @@ opencat_wifi_policy_t opencat_wifi_policy_select(const opencat_config_t *config)
         return OPENCAT_WIFI_POLICY_STATION;
     }
     if (config->wifi_access_point_enabled) {
-        if (config->wifi_ssid[0] == '\0' ||
-            strnlen(config->wifi_password, sizeof(config->wifi_password)) < 8U) {
+        const size_t password_length = strnlen(config->wifi_password,
+                                               sizeof(config->wifi_password));
+        if (config->wifi_ssid[0] == '\0' || password_length < 8U || password_length > 63U) {
             return OPENCAT_WIFI_POLICY_INVALID;
         }
         return OPENCAT_WIFI_POLICY_ACCESS_POINT;

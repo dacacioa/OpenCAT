@@ -4,14 +4,15 @@ This ESP-IDF component provides an opt-in Wi-Fi lifecycle adapter for the
 existing `opencat_config_t` settings. It supports station mode or secured
 access-point mode. The service defaults to disabled when both mode flags are
 false and does not start Wi-Fi by itself; the application must call its start
-function explicitly.
+function explicitly. Declare its state with `OPENCAT_WIFI_SERVICE_INITIALIZER`
+or `{0}` before the first call.
 
 The current configuration schema contains one SSID/password pair. Station and
 access-point modes therefore cannot be enabled together. The service rejects
 that combination instead of silently reusing one credential pair for two
 different networks. For station mode, an empty password is allowed for an open
-network. Access-point mode requires a non-empty SSID and a password of at least
-eight characters, and uses WPA2-PSK; it never creates an open access point.
+network. Access-point mode requires a non-empty SSID and a WPA2-compatible
+password of 8 through 63 characters; it never creates an open access point.
 
 Station reconnection is limited to five attempts after a disconnect. A later
 explicit stop/start resets the retry counter. Credentials are copied into the

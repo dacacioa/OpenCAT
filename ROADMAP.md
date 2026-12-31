@@ -67,7 +67,9 @@
    - [x] Add ESP-IDF raw CAT and read-only rigctld TCP service components with loopback-only defaults.
    - [x] Add embedded HTTP status/configuration service and NVS-backed settings validation.
    - [x] Add an English setup page and authenticated configuration writes.
-   - [ ] Add configurable Wi-Fi Station/AP lifecycle and expose TCP services on the selected local network only after secure provisioning.
+   - [x] Add an opt-in Wi-Fi lifecycle component with Station or WPA2 AP policy and bounded reconnect attempts.
+   - [ ] Integrate Wi-Fi service startup with validated saved configuration and a secure provisioning path.
+   - [ ] Expose TCP services on the selected local network only after secure provisioning and add mDNS discovery.
    - [x] Add embedded configuration UI and bearer-token access for configuration reads and writes.
 6. A documented rigctld-compatible subset.
    - [x] Add a host-tested read-only default-protocol command handler for frequency, mode, VFO, and supported-mode query responses.
