@@ -10,6 +10,9 @@ int main(void)
     opencat_config_t config;
     opencat_config_defaults(&config);
     assert(opencat_config_validate(&config));
+    assert(config.raw_tcp_enabled == 0U);
+    assert(config.rigctld_enabled == 0U);
+    assert(config.mdns_enabled == 0U);
     assert(config.tcp_port == 5000 && config.rigctld_port == 4532);
     assert(config.usb_driver == OPENCAT_CONFIG_USB_DRIVER_AUTO);
     assert(config.data_bits == 8U && config.stop_bits == 1U && config.parity == 0U);
@@ -17,6 +20,14 @@ int main(void)
     assert(strcmp(config.web_password, "OpenCat") == 0);
 
     strcpy(config.web_username, "bad:name");
+    assert(!opencat_config_validate(&config));
+
+    opencat_config_defaults(&config);
+    config.raw_tcp_enabled = 1U;
+    assert(!opencat_config_validate(&config));
+    config.wifi_access_point_enabled = 1U;
+    assert(opencat_config_validate(&config));
+    config.mdns_enabled = 2U;
     assert(!opencat_config_validate(&config));
     opencat_config_defaults(&config);
 

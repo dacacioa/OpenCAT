@@ -5,6 +5,7 @@
 #include "esp_log.h"
 #include "esp_netif_ip_addr.h"
 #include "esp_wifi.h"
+#include "mdns.h"
 
 static const char *TAG = "opencat_wifi";
 
@@ -53,6 +54,10 @@ static esp_err_t release_resources(opencat_wifi_service_t *service)
 {
     esp_err_t result = ESP_OK;
     atomic_store_explicit(&service->started, false, memory_order_release);
+    if (service->mdns_started) {
+        mdns_free();
+        service->mdns_started = false;
+    }
     if (service->wifi_started) {
         result = esp_wifi_stop();
         if (result == ESP_OK) {
@@ -95,7 +100,7 @@ static esp_err_t release_resources(opencat_wifi_service_t *service)
 esp_err_t opencat_wifi_service_start(opencat_wifi_service_t *service,
                                      const opencat_config_t *config)
 {
-    if (service == NULL || config == NULL) {
+    if (service == NULL || !opencat_config_validate(config)) {
         return ESP_ERR_INVALID_ARG;
     }
     if (service->initialized) {
@@ -200,6 +205,31 @@ esp_err_t opencat_wifi_service_start(opencat_wifi_service_t *service,
         goto fail;
     }
     service->wifi_started = true;
+    if (config->mdns_enabled != 0U) {
+        error = mdns_init();
+        if (error != ESP_OK) {
+            goto fail;
+        }
+        service->mdns_started = true;
+        error = mdns_hostname_set("opencat");
+        if (error == ESP_OK) {
+            error = mdns_instance_name_set("OpenCAT CAT Bridge");
+        }
+        if (error == ESP_OK) {
+            error = mdns_service_add("OpenCAT configuration", "_http", "_tcp", 80U, NULL, 0U);
+        }
+        if (error == ESP_OK && config->raw_tcp_enabled != 0U) {
+            error = mdns_service_add("OpenCAT raw CAT", "_cat", "_tcp", config->tcp_port, NULL, 0U);
+        }
+        if (error == ESP_OK && config->rigctld_enabled != 0U) {
+            error = mdns_service_add("OpenCAT rigctld", "_rigctld", "_tcp",
+                                     config->rigctld_port, NULL, 0U);
+        }
+        if (error != ESP_OK) {
+            goto fail;
+        }
+        ESP_LOGI(TAG, "mDNS discovery enabled: opencat.local");
+    }
     ESP_LOGI(TAG, "Wi-Fi service started in %s mode",
              policy == OPENCAT_WIFI_POLICY_STATION ? "station" : "access point");
     if (policy == OPENCAT_WIFI_POLICY_ACCESS_POINT) {

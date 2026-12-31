@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "cat_router.h"
+#include "opencat_config.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -32,6 +33,7 @@ typedef struct {
     int listen_socket;
     int client_socket;
     volatile bool running;
+    bool enabled_by_persisted_config;
 } opencat_cat_tcp_service_t;
 
 /* Defaults to loopback binding and the protocol's standard port. */
@@ -41,4 +43,6 @@ int opencat_cat_tcp_service_init(opencat_cat_tcp_service_t *service,
                                  opencat_rigctld_query_callback_t rigctld_query,
                                  void *rigctld_context);
 int opencat_cat_tcp_service_start(opencat_cat_tcp_service_t *service);
+int opencat_cat_tcp_service_apply_config(opencat_cat_tcp_service_t *service,
+                                         const opencat_config_t *config);
 void opencat_cat_tcp_service_stop(opencat_cat_tcp_service_t *service);

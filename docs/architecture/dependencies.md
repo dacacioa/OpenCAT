@@ -11,6 +11,7 @@ OpenCAT-authored files use Apache-2.0. This permissive license includes an expre
 | ESP-IDF | `v5.5.2` | Review Espressif `COPYING` and bundled component notices at the pinned tag. |
 | `espressif/usb_host_cdc_acm` | `2.5.0` | Espressif component, Apache-2.0; supports CDC-ACM and CDC-like vendor-specific devices on ESP32-S3. |
 | `espressif/usb_host_cp210x_vcp` | `2.2.0` | Espressif component, Apache-2.0; CP210x-specific VCP integration layered on the CDC host driver. |
+| `espressif/mdns` | `1.15.1` | Espressif component; local multicast DNS service discovery. Review its included license at the pinned release. |
 | NimBLE host | Bundled with ESP-IDF `v5.5.2` | ESP-IDF NimBLE host is enabled through the IDF Bluetooth Kconfig; no separate registry dependency is added. |
 | ESP Web Tools | Pin exact web component version before first deployment | Review upstream package license and transitive dependencies. |
 | Python host tooling | Standard library only initially | No runtime third-party packages planned. |

@@ -26,6 +26,7 @@ typedef struct {
     bool wifi_started;
     bool wifi_handler_registered;
     bool ip_handler_registered;
+    bool mdns_started;
 } opencat_wifi_service_t;
 
 esp_err_t opencat_wifi_service_start(opencat_wifi_service_t *service,

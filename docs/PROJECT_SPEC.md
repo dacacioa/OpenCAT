@@ -34,6 +34,8 @@ Review current Ham2K HaLo source before integration. Target compatibility withou
 
 Wi-Fi is optional: station/AP, offline local operation, configurable credentials, mDNS, local configuration, low-power portable operation, and disable unused services. Never expose CAT to the Internet by default.
 
+Raw CAT TCP, rigctld, and mDNS must each have an explicit persistent opt-in, defaulting off. A listener may bind to the configured Wi-Fi network only after the saved configuration validates and Wi-Fi startup succeeds. Never configure Internet port forwarding for CAT services.
+
 Raw CAT TCP defaults to port 5000 and forwards byte streams, including binary protocols. Configure port, timeouts, access control, and client ownership through the common router. Do not interleave clients.
 
 Rigctld-compatible subset defaults to port 4532. Start with frequency, mode, VFO, capabilities, standardized responses/errors; add write operations only after protocol tests. Do not port full Hamlib without feasibility justification. Clearly state subset coverage. Remote transmission control is excluded from the initial MVP. Transparent forwarding may still carry transmit commands and must not be described as blocking them.

@@ -139,6 +139,9 @@ static esp_err_t config_get(httpd_req_t *request)
     cJSON_AddNumberToObject(root, "rigctldPort", config.rigctld_port);
     cJSON_AddBoolToObject(root, "wifiStationEnabled", config.wifi_station_enabled);
     cJSON_AddBoolToObject(root, "wifiAccessPointEnabled", config.wifi_access_point_enabled);
+    cJSON_AddBoolToObject(root, "rawTcpEnabled", config.raw_tcp_enabled);
+    cJSON_AddBoolToObject(root, "rigctldEnabled", config.rigctld_enabled);
+    cJSON_AddBoolToObject(root, "mdnsEnabled", config.mdns_enabled);
     char *body = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
     if (body == NULL) {
@@ -213,12 +216,16 @@ static esp_err_t config_put(httpd_req_t *request)
     cJSON *rig = cJSON_GetObjectItemCaseSensitive(root, "rigctldPort");
     cJSON *station = cJSON_GetObjectItemCaseSensitive(root, "wifiStationEnabled");
     cJSON *access_point = cJSON_GetObjectItemCaseSensitive(root, "wifiAccessPointEnabled");
+    cJSON *raw_tcp = cJSON_GetObjectItemCaseSensitive(root, "rawTcpEnabled");
+    cJSON *rigctld = cJSON_GetObjectItemCaseSensitive(root, "rigctldEnabled");
+    cJSON *mdns = cJSON_GetObjectItemCaseSensitive(root, "mdnsEnabled");
     valid = valid && cJSON_IsNumber(baud) && cJSON_IsNumber(usb_vendor) &&
             cJSON_IsNumber(usb_product) && cJSON_IsNumber(usb_interface) &&
             cJSON_IsNumber(usb_driver) && cJSON_IsNumber(data_bits) &&
             cJSON_IsNumber(stop_bits) && cJSON_IsNumber(parity) &&
             cJSON_IsNumber(tcp) && cJSON_IsNumber(rig) &&
-            cJSON_IsBool(station) && cJSON_IsBool(access_point);
+            cJSON_IsBool(station) && cJSON_IsBool(access_point) && cJSON_IsBool(raw_tcp) &&
+            cJSON_IsBool(rigctld) && cJSON_IsBool(mdns);
     valid = valid && opencat_config_number_valid(baud->valuedouble, 300U, 3000000U) &&
             opencat_config_number_valid(usb_vendor->valuedouble, 0U, UINT16_MAX) &&
             opencat_config_number_valid(usb_product->valuedouble, 0U, UINT16_MAX) &&
@@ -242,6 +249,9 @@ static esp_err_t config_put(httpd_req_t *request)
         config.rigctld_port = (uint16_t)rig->valuedouble;
         config.wifi_station_enabled = cJSON_IsTrue(station);
         config.wifi_access_point_enabled = cJSON_IsTrue(access_point);
+        config.raw_tcp_enabled = cJSON_IsTrue(raw_tcp);
+        config.rigctld_enabled = cJSON_IsTrue(rigctld);
+        config.mdns_enabled = cJSON_IsTrue(mdns);
         valid = opencat_config_validate(&config);
     }
     cJSON_Delete(root);
@@ -338,6 +348,10 @@ static esp_err_t page_get(httpd_req_t *request)
         "<label>rigctld TCP port<input id=\"rig\" type=\"number\" min=\"1\" max=\"65535\" value=\"4532\"></label>"
         "<label><input id=\"station\" type=\"checkbox\"> Enable Wi-Fi station mode</label>"
         "<label><input id=\"ap\" type=\"checkbox\"> Enable Wi-Fi access point mode</label>"
+        "<h2>Local network services</h2><p>Services are disabled by default. Enabling them makes them reachable on the configured Wi-Fi network. Do not forward these ports to the Internet.</p>"
+        "<label><input id=\"rawTcpEnabled\" type=\"checkbox\"> Enable raw CAT TCP</label>"
+        "<label><input id=\"rigctldEnabled\" type=\"checkbox\"> Enable read-only rigctld</label>"
+        "<label><input id=\"mdnsEnabled\" type=\"checkbox\"> Advertise OpenCAT with mDNS</label>"
         "<button id=\"load\" type=\"button\">Load current configuration</button>"
         "<button>Save configuration</button></form><h2>Backup and reset</h2>"
         "<button id=\"export\" type=\"button\">Export redacted configuration</button>"
@@ -347,8 +361,8 @@ static esp_err_t page_get(httpd_req_t *request)
         "<button id=\"refreshLogs\" type=\"button\">Refresh logs now</button><pre id=\"logs\" aria-live=\"polite\">Waiting for logs…</pre></section><script>";
     static const char page_script[] =
         "const $=id=>document.getElementById(id),auth=()=> 'Basic '+btoa($('authUser').value+':'+$('authPassword').value),headers=()=>({'Authorization':auth()});fetch('/api/status').then(r=>r.json()).then(s=>$('status').textContent=`${s.firmware} — USB: ${s.usb}; BLE: ${s.ble}; Radio: ${s.radio}`);"
-        "$('load').onclick=async()=>{const r=await fetch('/api/config',{headers:headers()});if(!r.ok){$('result').textContent='Load failed: '+await r.text();return}const c=await r.json();$('ssid').value=c.wifiSsid;$('profile').value=c.radioProfile;$('webUser').value=c.webUsername;$('baud').value=c.baudRate;$('vid').value=c.usbVendorId.toString(16).padStart(4,'0');$('pid').value=c.usbProductId.toString(16).padStart(4,'0');$('driver').value=c.usbDriver;$('interface').value=c.usbInterface;$('dataBits').value=c.dataBits;$('stopBits').value=c.stopBits;$('parity').value=c.parity;$('tcp').value=c.tcpPort;$('rig').value=c.rigctldPort;$('station').checked=c.wifiStationEnabled;$('ap').checked=c.wifiAccessPointEnabled;$('password').value='';$('webPassword').value='';$('result').textContent='Current configuration loaded. Stored passwords remain hidden.'};"
-        "$('config').onsubmit=async e=>{e.preventDefault();const authHeaders={...headers(),'Content-Type':'application/json'},current=await fetch('/api/config',{headers:authHeaders});if(!current.ok){$('result').textContent='Login failed. Check the current web username and password.';return}const c=await current.json();const parseHex=id=>{const v=$(id).value.trim();if(v===''||v==='0000')return 0;if(!/^[0-9a-fA-F]{1,4}$/.test(v))return NaN;return Number.parseInt(v,16)};c.wifiSsid=$('ssid').value;c.wifiPassword=$('password').value;c.webUsername=$('webUser').value;c.webPassword=$('webPassword').value;c.radioProfile=$('profile').value;c.baudRate=Number($('baud').value);c.usbVendorId=parseHex('vid');c.usbProductId=parseHex('pid');c.usbDriver=Number($('driver').value);c.usbInterface=Number($('interface').value);c.dataBits=Number($('dataBits').value);c.stopBits=Number($('stopBits').value);c.parity=Number($('parity').value);c.tcpPort=Number($('tcp').value);c.rigctldPort=Number($('rig').value);c.wifiStationEnabled=$('station').checked;c.wifiAccessPointEnabled=$('ap').checked;if(!Number.isInteger(c.usbVendorId)||!Number.isInteger(c.usbProductId)||c.usbVendorId>65535||c.usbProductId>65535){$('result').textContent='USB IDs must be hexadecimal values from 0000 to FFFF.';return}if((c.usbVendorId===0)!==(c.usbProductId===0)){$('result').textContent='Enter both USB IDs or leave both at zero.';return}const r=await fetch('/api/config',{method:'PUT',headers:authHeaders,body:JSON.stringify(c)});$('result').textContent=r.ok?'Saved. Restart the bridge to apply radio and network settings.':'Save failed: '+await r.text();if(r.ok){if($('webPassword').value)$('authPassword').value=$('webPassword').value;$('authUser').value=$('webUser').value;$('password').value='';$('webPassword').value=''}};"
+        "$('load').onclick=async()=>{const r=await fetch('/api/config',{headers:headers()});if(!r.ok){$('result').textContent='Load failed: '+await r.text();return}const c=await r.json();$('ssid').value=c.wifiSsid;$('profile').value=c.radioProfile;$('webUser').value=c.webUsername;$('baud').value=c.baudRate;$('vid').value=c.usbVendorId.toString(16).padStart(4,'0');$('pid').value=c.usbProductId.toString(16).padStart(4,'0');$('driver').value=c.usbDriver;$('interface').value=c.usbInterface;$('dataBits').value=c.dataBits;$('stopBits').value=c.stopBits;$('parity').value=c.parity;$('tcp').value=c.tcpPort;$('rig').value=c.rigctldPort;$('station').checked=c.wifiStationEnabled;$('ap').checked=c.wifiAccessPointEnabled;$('rawTcpEnabled').checked=c.rawTcpEnabled;$('rigctldEnabled').checked=c.rigctldEnabled;$('mdnsEnabled').checked=c.mdnsEnabled;$('password').value='';$('webPassword').value='';$('result').textContent='Current configuration loaded. Stored passwords remain hidden.'};"
+        "$('config').onsubmit=async e=>{e.preventDefault();const authHeaders={...headers(),'Content-Type':'application/json'},current=await fetch('/api/config',{headers:authHeaders});if(!current.ok){$('result').textContent='Login failed. Check the current web username and password.';return}const c=await current.json();const parseHex=id=>{const v=$(id).value.trim();if(v===''||v==='0000')return 0;if(!/^[0-9a-fA-F]{1,4}$/.test(v))return NaN;return Number.parseInt(v,16)};c.wifiSsid=$('ssid').value;c.wifiPassword=$('password').value;c.webUsername=$('webUser').value;c.webPassword=$('webPassword').value;c.radioProfile=$('profile').value;c.baudRate=Number($('baud').value);c.usbVendorId=parseHex('vid');c.usbProductId=parseHex('pid');c.usbDriver=Number($('driver').value);c.usbInterface=Number($('interface').value);c.dataBits=Number($('dataBits').value);c.stopBits=Number($('stopBits').value);c.parity=Number($('parity').value);c.tcpPort=Number($('tcp').value);c.rigctldPort=Number($('rig').value);c.wifiStationEnabled=$('station').checked;c.wifiAccessPointEnabled=$('ap').checked;c.rawTcpEnabled=$('rawTcpEnabled').checked;c.rigctldEnabled=$('rigctldEnabled').checked;c.mdnsEnabled=$('mdnsEnabled').checked;if(!Number.isInteger(c.usbVendorId)||!Number.isInteger(c.usbProductId)||c.usbVendorId>65535||c.usbProductId>65535){$('result').textContent='USB IDs must be hexadecimal values from 0000 to FFFF.';return}if((c.usbVendorId===0)!==(c.usbProductId===0)){$('result').textContent='Enter both USB IDs or leave both at zero.';return}const r=await fetch('/api/config',{method:'PUT',headers:authHeaders,body:JSON.stringify(c)});$('result').textContent=r.ok?'Saved. Restart the bridge to apply radio and network settings.':'Save failed: '+await r.text();if(r.ok){if($('webPassword').value)$('authPassword').value=$('webPassword').value;$('authUser').value=$('webUser').value;$('password').value='';$('webPassword').value=''}};"
         "$('export').onclick=async()=>{const r=await fetch('/api/config/export',{headers:headers()});if(!r.ok){$('result').textContent='Export failed: '+await r.text();return}const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='opencat-config.json';a.click();URL.revokeObjectURL(a.href)};"
         "$('import').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>768){$('result').textContent='Import rejected: file exceeds 768 bytes.';e.target.value='';return}try{const c=JSON.parse(await f.text());if(!c||typeof c!=='object'||Array.isArray(c))throw Error('Expected a JSON object');if(!c.wifiPassword)c.wifiPassword='';if(!c.webPassword)c.webPassword='';const r=await fetch('/api/config/import',{method:'PUT',headers:{...headers(),'Content-Type':'application/json'},body:JSON.stringify(c)});$('result').textContent=r.ok?'Configuration imported.':'Import rejected: '+await r.text()}catch(err){$('result').textContent='Import rejected: invalid JSON.'}e.target.value=''};"
         "$('reset').onclick=async()=>{if(!confirm('Reset OpenCAT configuration to factory defaults?'))return;const r=await fetch('/api/config',{method:'DELETE',headers:headers()});$('result').textContent=r.ok?'Factory defaults saved. Log in again with OpenCat / OpenCat.':'Reset failed: '+await r.text();if(r.ok){$('authUser').value='OpenCat';$('authPassword').value='OpenCat'}};"

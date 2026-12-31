@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#define OPENCAT_CONFIG_VERSION 3U
+#define OPENCAT_CONFIG_VERSION 4U
 
 static bool supported_radio_profile(const char *profile)
 {
@@ -52,6 +52,14 @@ bool opencat_config_validate(const opencat_config_t *config)
         config->usb_interface > 15U || config->data_bits < 5U || config->data_bits > 8U ||
         (config->stop_bits != 1U && config->stop_bits != 2U) || config->parity > 2U ||
         config->wifi_station_enabled > 1U || config->wifi_access_point_enabled > 1U) {
+        return false;
+    }
+    if (config->raw_tcp_enabled > 1U || config->rigctld_enabled > 1U ||
+        config->mdns_enabled > 1U) {
+        return false;
+    }
+    if ((config->raw_tcp_enabled || config->rigctld_enabled || config->mdns_enabled) &&
+        !(config->wifi_station_enabled || config->wifi_access_point_enabled)) {
         return false;
     }
     if ((config->usb_vendor_id == 0U) != (config->usb_product_id == 0U)) {

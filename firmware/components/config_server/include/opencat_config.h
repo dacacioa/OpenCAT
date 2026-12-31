@@ -38,6 +38,9 @@ typedef struct {
     uint8_t parity;
     uint8_t wifi_station_enabled;
     uint8_t wifi_access_point_enabled;
+    uint8_t raw_tcp_enabled;
+    uint8_t rigctld_enabled;
+    uint8_t mdns_enabled;
 } opencat_config_t;
 
 void opencat_config_defaults(opencat_config_t *config);

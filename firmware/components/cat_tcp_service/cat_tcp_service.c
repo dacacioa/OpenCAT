@@ -183,7 +183,7 @@ int opencat_cat_tcp_service_init(opencat_cat_tcp_service_t *service,
 
 int opencat_cat_tcp_service_start(opencat_cat_tcp_service_t *service)
 {
-    if (service == NULL || service->task != NULL) {
+    if (service == NULL || service->task != NULL || !service->enabled_by_persisted_config) {
         return -1;
     }
     int socket_fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
@@ -212,6 +212,26 @@ int opencat_cat_tcp_service_start(opencat_cat_tcp_service_t *service)
         return -1;
     }
     return 0;
+}
+
+int opencat_cat_tcp_service_apply_config(opencat_cat_tcp_service_t *service,
+                                         const opencat_config_t *config)
+{
+    if (service == NULL || !opencat_config_validate(config) || service->task != NULL) {
+        return -1;
+    }
+    const bool wifi_enabled = config->wifi_station_enabled || config->wifi_access_point_enabled;
+    const bool service_enabled = service->protocol == OPENCAT_TCP_PROTOCOL_RAW_CAT
+                                     ? config->raw_tcp_enabled != 0U
+                                     : config->rigctld_enabled != 0U;
+    service->enabled_by_persisted_config = wifi_enabled && service_enabled;
+    service->bind_loopback_only = !service_enabled;
+    if (service->protocol == OPENCAT_TCP_PROTOCOL_RAW_CAT) {
+        service->port = config->tcp_port;
+    } else {
+        service->port = config->rigctld_port;
+    }
+    return service->enabled_by_persisted_config ? 1 : 0;
 }
 
 void opencat_cat_tcp_service_stop(opencat_cat_tcp_service_t *service)

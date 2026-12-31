@@ -74,6 +74,7 @@
    - [x] Add embedded HTTP status/configuration service and NVS-backed settings validation.
    - [x] Add an English setup page and authenticated configuration writes.
    - [x] Add an opt-in Wi-Fi lifecycle component with Station or WPA2 AP policy and bounded reconnect attempts.
+   - [x] Gate raw CAT and rigctld listeners behind saved opt-in settings, validate network configuration, and pin mDNS discovery for enabled services.
    - [x] Add authenticated configuration export, validated import, and factory reset controls with redacted Wi-Fi secrets.
    - [x] Start the bridge's local configuration service from validated NVS settings.
    - [x] Add first-run WPA2 setup AP (`OpenCat`, Wi-Fi password `OpenCAT-Setup`) and editable `OpenCat` / `OpenCat` web credentials.
@@ -81,7 +82,7 @@
    - [x] Add configuration page fields for saved radio and USB serial settings.
    - [x] Add authenticated live debug logs with a bounded in-memory ring buffer.
    - [ ] Enumerate USB descriptors in bridge runtime, identify supported radios conservatively, and apply matching profiles on each connection/reboot.
-   - [ ] Expose TCP services on the selected local network only after secure provisioning and add mDNS discovery.
+   - [ ] Start newly gated TCP services from the app only after secure provisioning and verify local-network discovery on hardware.
    - [x] Add embedded configuration UI and HTTP Basic authentication for configuration reads and writes.
 6. A documented rigctld-compatible subset.
    - [x] Add a host-tested read-only default-protocol command handler for frequency, mode, VFO, and supported-mode query responses.
