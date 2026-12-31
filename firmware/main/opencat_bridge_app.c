@@ -4,11 +4,13 @@
 #include "freertos/task.h"
 #include "opencat_ble_nus.h"
 #include "cat_router.h"
+#include "cat_tcp_service.h"
 #include "usb/usb_host.h"
 #include "usb_serial.h"
 
 static const char *TAG = "opencat_bridge";
 static opencat_cat_router_t cat_router;
+static opencat_cat_tcp_service_t raw_cat_service;
 static portMUX_TYPE cat_router_mux = portMUX_INITIALIZER_UNLOCKED;
 
 static void cat_router_lock(void *context)
@@ -51,41 +53,50 @@ static void byte_bridge_task(void *argument)
     size_t pending_to_client_length = 0;
     size_t pending_to_client_offset = 0;
     bool owns_session = false;
+    bool warned_busy = false;
+    opencat_cat_client_t observed_owner = OPENCAT_CAT_CLIENT_NONE;
     while (true) {
         const bool connected = opencat_ble_nus_is_connected();
         if (connected && !owns_session) {
             owns_session = opencat_cat_router_claim(&cat_router, OPENCAT_CAT_CLIENT_BLE);
-            if (!owns_session) {
+            if (!owns_session && !warned_busy) {
                 ESP_LOGW(TAG, "BLE client could not acquire the CAT session; another transport owns it");
+                warned_busy = true;
             }
         } else if (!connected && owns_session) {
             (void)opencat_cat_router_release(&cat_router, OPENCAT_CAT_CLIENT_BLE);
             owns_session = false;
             pending_client_length = pending_client_offset = 0;
-            pending_to_radio_length = 0;
-            pending_from_radio_length = pending_from_radio_offset = 0;
             pending_to_client_length = pending_to_client_offset = 0;
-        }
-
-        if (!owns_session) {
-            vTaskDelay(pdMS_TO_TICKS(20));
-            continue;
+            warned_busy = false;
         }
 
         size_t length = 0;
         esp_err_t error = ESP_OK;
-        if (pending_client_offset == pending_client_length) {
+        if (owns_session && pending_client_offset == pending_client_length) {
             pending_client_length = pending_client_offset = 0;
             error = opencat_ble_nus_read(incoming, sizeof(incoming), &length, 10);
             if (error == ESP_OK && length > 0) {
                 pending_client_length = length;
             }
         }
-        if (pending_client_length > 0) {
+        if (owns_session && pending_client_length > 0) {
             size_t accepted = opencat_cat_router_client_write(
                 &cat_router, OPENCAT_CAT_CLIENT_BLE, incoming + pending_client_offset,
                 pending_client_length - pending_client_offset);
             pending_client_offset += accepted;
+        }
+
+        const opencat_cat_client_t owner = opencat_cat_router_owner(&cat_router);
+        if (owner != observed_owner) {
+            observed_owner = owner;
+            pending_to_radio_length = 0;
+            pending_from_radio_length = pending_from_radio_offset = 0;
+            pending_to_client_length = pending_to_client_offset = 0;
+        }
+        if (owner == OPENCAT_CAT_CLIENT_NONE) {
+            vTaskDelay(pdMS_TO_TICKS(20));
+            continue;
         }
 
         if (pending_to_radio_length == 0) {
@@ -93,12 +104,16 @@ static void byte_bridge_task(void *argument)
                 &cat_router, to_radio, sizeof(to_radio));
         }
         if (pending_to_radio_length > 0) {
-            error = opencat_usb_serial_write(radio_serial, to_radio, pending_to_radio_length, 250);
-            if (error == ESP_OK) {
+            if (opencat_cat_router_owner(&cat_router) != owner) {
                 pending_to_radio_length = 0;
             } else {
-                ESP_LOGW(TAG, "Radio serial write is backpressured; retaining router chunk: %s",
-                         esp_err_to_name(error));
+                error = opencat_usb_serial_write(radio_serial, to_radio, pending_to_radio_length, 250);
+                if (error == ESP_OK) {
+                    pending_to_radio_length = 0;
+                } else {
+                    ESP_LOGW(TAG, "Radio serial write is backpressured; retaining router chunk: %s",
+                             esp_err_to_name(error));
+                }
             }
         }
 
@@ -110,18 +125,23 @@ static void byte_bridge_task(void *argument)
             }
         }
         if (pending_from_radio_offset < pending_from_radio_length) {
-            size_t accepted = opencat_cat_router_radio_write(
-                &cat_router, from_radio + pending_from_radio_offset,
-                pending_from_radio_length - pending_from_radio_offset);
-            pending_from_radio_offset += accepted;
+            /* Do not leak a late radio response into the next owner's session. */
+            if (opencat_cat_router_owner(&cat_router) != owner) {
+                pending_from_radio_length = pending_from_radio_offset = 0;
+            } else {
+                size_t accepted = opencat_cat_router_radio_write(
+                    &cat_router, from_radio + pending_from_radio_offset,
+                    pending_from_radio_length - pending_from_radio_offset);
+                pending_from_radio_offset += accepted;
+            }
         }
 
-        if (pending_to_client_offset == pending_to_client_length) {
+        if (owns_session && pending_to_client_offset == pending_to_client_length) {
             pending_to_client_length = pending_to_client_offset = 0;
             pending_to_client_length = opencat_cat_router_read_client(
                 &cat_router, OPENCAT_CAT_CLIENT_BLE, to_client, sizeof(to_client));
         }
-        if (pending_to_client_offset < pending_to_client_length) {
+        if (owns_session && pending_to_client_offset < pending_to_client_length) {
             size_t sent = 0;
             error = opencat_ble_nus_notify_some(to_client + pending_to_client_offset,
                                                 pending_to_client_length - pending_to_client_offset,
@@ -205,6 +225,14 @@ void app_main(void)
     error = start_radio_serial();
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "Radio serial link remains inactive; BLE NUS is available without CAT forwarding");
+        return;
+    }
+    if (opencat_cat_tcp_service_init(&raw_cat_service, OPENCAT_TCP_PROTOCOL_RAW_CAT,
+                                     &cat_router, NULL, NULL) != 0 ||
+        opencat_cat_tcp_service_start(&raw_cat_service) != 0) {
+        ESP_LOGE(TAG, "Could not start loopback-only raw CAT TCP service");
+        (void)opencat_usb_serial_close(radio_serial);
+        radio_serial = NULL;
         return;
     }
     if (xTaskCreate(byte_bridge_task, "opencat_byte_bridge", 4096, NULL, 5, NULL) != pdPASS) {
