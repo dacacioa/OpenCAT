@@ -41,7 +41,7 @@
 2. BLE Nordic UART Service bridge and HaLo compatibility validation.
    - [x] Add an ESP-IDF NUS component with standard UUIDs, bounded RX, MTU-aware notifications, and start/stop lifecycle.
    - [x] Add an explicit Kconfig application choice while preserving passive diagnostics as the default.
-   - [x] Add manually configured bridge byte-pump entry point with probing disabled.
+   - [x] Add a manually configured NUS-to-USB-serial byte pump with radio I/O disabled by default.
    - [ ] Connect NUS to CAT router ownership and the running TCP service.
    - [ ] Review pairing/encryption policy and validate HaLo on hardware.
    - [ ] Validate NUS interoperability with HaLo on hardware.

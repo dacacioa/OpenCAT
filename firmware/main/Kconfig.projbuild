@@ -12,4 +12,71 @@ config OPENCAT_APP_BRIDGE
 
 endchoice
 
+config OPENCAT_BRIDGE_RADIO_ENABLED
+    bool "Enable explicitly configured USB radio link"
+    depends on OPENCAT_APP_BRIDGE
+    default n
+    help
+        Requires manually entered VID, PID, interface, and serial settings.
+        This option does not perform device probing or validate board VBUS.
+
+choice OPENCAT_BRIDGE_USB_DRIVER
+    prompt "USB serial driver"
+    depends on OPENCAT_APP_BRIDGE && OPENCAT_BRIDGE_RADIO_ENABLED
+    default OPENCAT_BRIDGE_USB_CDC
+
+config OPENCAT_BRIDGE_USB_CDC
+    bool "Generic CDC-ACM"
+
+config OPENCAT_BRIDGE_USB_CP210X
+    bool "Silicon Labs CP210x"
+
+endchoice
+
+config OPENCAT_BRIDGE_USB_VID
+    hex "Radio USB vendor ID"
+    depends on OPENCAT_APP_BRIDGE && OPENCAT_BRIDGE_RADIO_ENABLED
+    default 0
+
+config OPENCAT_BRIDGE_USB_PID
+    hex "Radio USB product ID"
+    depends on OPENCAT_APP_BRIDGE && OPENCAT_BRIDGE_RADIO_ENABLED
+    default 0
+
+config OPENCAT_BRIDGE_USB_ADDRESS
+    int "USB device address (0 means any for CDC-ACM)"
+    depends on OPENCAT_APP_BRIDGE && OPENCAT_BRIDGE_RADIO_ENABLED
+    range 0 127
+    default 0
+
+config OPENCAT_BRIDGE_USB_INTERFACE
+    int "USB interface index"
+    depends on OPENCAT_APP_BRIDGE && OPENCAT_BRIDGE_RADIO_ENABLED
+    range 0 15
+    default 0
+
+config OPENCAT_BRIDGE_BAUD_RATE
+    int "Radio serial baud rate"
+    depends on OPENCAT_APP_BRIDGE && OPENCAT_BRIDGE_RADIO_ENABLED
+    range 300 3000000
+    default 9600
+
+config OPENCAT_BRIDGE_DATA_BITS
+    int "Radio serial data bits"
+    depends on OPENCAT_APP_BRIDGE && OPENCAT_BRIDGE_RADIO_ENABLED
+    range 5 8
+    default 8
+
+config OPENCAT_BRIDGE_STOP_BITS
+    int "Radio serial stop bits"
+    depends on OPENCAT_APP_BRIDGE && OPENCAT_BRIDGE_RADIO_ENABLED
+    range 1 2
+    default 1
+
+config OPENCAT_BRIDGE_PARITY
+    int "Radio serial parity (0 none, 1 odd, 2 even)"
+    depends on OPENCAT_APP_BRIDGE && OPENCAT_BRIDGE_RADIO_ENABLED
+    range 0 2
+    default 0
+
 endmenu

@@ -7,7 +7,7 @@ Last updated: 2026-12-31
 - Public repository initialized for OpenCAT development.
 - ESP-IDF 5.5.2 baseline and ESP32-S3 firmware project skeleton.
 - ESP-IDF component manifest pins Espressif USB Host CDC-ACM v2.5.0 and CP210x VCP v2.2.0; these dependencies are not yet wired into application transports.
-- ESP-IDF Kconfig now selects passive diagnostics by default or an experimental bridge entry point. The bridge entry point starts NUS only and leaves USB radio I/O inactive until a radio-profile lifecycle is implemented.
+- ESP-IDF Kconfig selects passive diagnostics by default or an experimental bridge entry point. The bridge can start a manually VID/PID/interface/serial-configured NUS-to-USB byte pump; radio I/O remains disabled unless explicitly enabled in Kconfig.
 - Passive USB Host diagnostic application. It queues host events, reports device VID/PID and interface/endpoint descriptors, and does not issue CAT payloads or manipulate radio control signals.
 - Portable C configuration-descriptor parser reports interfaces, endpoints, and CDC communication/data class indicators. It rejects truncated and malformed descriptor streams.
 - Static GitHub Pages installer with ESP Web Tools, development-channel selection, and explicit unavailable-image state.
@@ -39,7 +39,7 @@ Last updated: 2026-12-31
 - USB host peripheral pin routing and VBUS source/control are not configured per-board. Electrical design is unverified.
 - Driver detection currently identifies CDC communication/data interface classes only; no CP210x, FTDI, or CH34x driver is implemented.
 - The USB serial adapter is not yet wired into diagnostic or bridge runtime. The CP210x VCP component API does not expose USB address selection, so the current adapter is limited to one matching CP210x device. QMX and Icom simulators do not validate physical radio behavior. No bridge runtime or radio profile is active yet.
-- The experimental bridge entry point does not forward CAT yet; it only provides the separate build selection and starts BLE NUS. TCP components are compiled but not started by this entry point.
+- The bridge path does not yet use CAT router ownership or start raw TCP/rigctld listeners. The serial profile is manually configured and not verified with physical hardware. Error/reconnect policy and persisted profile selection remain incomplete.
 - The raw TCP and rigctld ESP-IDF listeners are not started by the diagnostic app. The CAT router is not yet connected to USB serial or BLE. QMX and Icom simulators do not validate physical radio behavior. No radio profile or web configuration service is integrated.
 - Installer publishes only a development diagnostic image generated from actual `flasher_args.json` data. It is not hardware tested and must not be used with a radio before electrical validation.
 - All compatibility and hardware status remains planned/unverified.
