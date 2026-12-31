@@ -41,6 +41,9 @@
 4. Additional profiles, detection, and USB serial drivers.
 5. Wi-Fi, raw CAT TCP, and local configuration.
 6. A documented rigctld-compatible subset.
+   - [x] Add a host-tested read-only default-protocol command handler for frequency, mode, VFO, and supported-mode query responses.
+   - [ ] Add TCP listener, client ownership, timeout, and live radio backend integration.
+   - [ ] Validate against installed Hamlib clients.
 7. Hardware, security, and release readiness.
 
 ## Current blockers

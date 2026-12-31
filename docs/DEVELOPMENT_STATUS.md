@@ -12,6 +12,7 @@ Last updated: 2026-12-31
 - Host-side manifest validation and SHA-256 verification in `scripts/validate_site.py`.
 - Host-side QMX CAT byte-stream simulator for documented read-only `FA;`, `MD;`, and `IF;` queries. It ignores write commands and does not model USB or physical radio behavior.
 - Portable C CAT router component with single-client ownership, bounded 256-byte directional queues, and partial-write backpressure semantics. BLE and TCP adapters are not connected yet.
+- Host-tested read-only rigctld default-protocol handler for frequency, mode, VFO, and supported-mode queries. It has no socket listener and is not yet a Hamlib-validated server.
 - Public installer: https://dacacioa.github.io/OpenCAT/
 - Development firmware manifest: https://dacacioa.github.io/OpenCAT/manifests/development.json
 - Published diagnostic application binary: https://dacacioa.github.io/OpenCAT/firmware/development/opencat_usb_diagnostics.bin
@@ -19,7 +20,7 @@ Last updated: 2026-12-31
 ## Build and tests
 
 - Firmware build: passed locally with ESP-IDF v5.5.2, target `esp32s3`; application size 0x3B9D0 bytes, with 0xC4630 bytes free in the 1 MiB app partition.
-- Unit tests: 8 Python-discovered host tests passed. These include portable C descriptor-parser and CAT-router tests, plus QMX simulator tests for documented responses, fragmentation, ordering, malformed input, unsupported writes, and oversized commands.
+- Unit tests: 10 Python-discovered host tests passed. These include portable C descriptor-parser and CAT-router tests, QMX simulator tests, and rigctld protocol-handler fixtures.
 - Site/manifest validation: passed against manifest generated from the actual ESP-IDF `flasher_args.json`; component offsets were read from build metadata and all three image SHA-256 values were checked.
 - Hardware tests: not run; Freenove N8R8 is unavailable.
 - GitHub Actions CI and Pages workflows passed for commit `0cf4124`. Public HTML, current manifest, application binary, and SHA-256 sidecar returned HTTP 200; all three remote firmware-part checksums matched.
@@ -31,7 +32,7 @@ Last updated: 2026-12-31
 - Host fixtures validate descriptor parsing but cannot validate USB Host enumeration or disconnect callbacks on the ESP32-S3.
 - USB host peripheral pin routing and VBUS source/control are not configured per-board. Electrical design is unverified.
 - Driver detection currently identifies CDC communication/data interface classes only; no CP210x, FTDI, or CH34x driver is implemented.
-- The CAT router is a portable primitive but is not yet connected to firmware transports. No CDC-ACM CAT adapter, BLE, TCP, radio profile, or web configuration service is implemented.
+- The CAT router is a portable primitive but is not yet connected to firmware transports. The rigctld handler has no TCP listener. No CDC-ACM CAT adapter, BLE, radio profile, or web configuration service is implemented.
 - Installer publishes only a development diagnostic image generated from actual `flasher_args.json` data. It is not hardware tested and must not be used with a radio before electrical validation.
 - All compatibility and hardware status remains planned/unverified.
 
@@ -44,4 +45,4 @@ Last updated: 2026-12-31
 
 ## Recommended next task
 
-Add transport lifecycle integration around the portable CAT router and QMX simulator, then implement the ESP-IDF CDC-ACM adapter. Keep physical enumeration and radio communication pending until the Freenove board is electrically inspected.
+Add protocol simulators and host integration tests around CI-V and CAT transport lifecycle, then implement the ESP-IDF CDC-ACM adapter and network listeners. Keep physical enumeration and radio communication pending until the Freenove board is electrically inspected.
