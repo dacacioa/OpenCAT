@@ -1,3 +1,3 @@
 idf_component_register(SRCS "usb_diagnostics.c"
                        INCLUDE_DIRS "."
-                       REQUIRES usb usb_descriptor_parser)
+                       REQUIRES usb usb_descriptor_parser usb_serial)
