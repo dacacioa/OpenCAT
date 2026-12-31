@@ -27,6 +27,8 @@ static StreamBufferHandle_t rx_stream;
 static uint16_t tx_value_handle;
 static uint16_t connection_handle = BLE_HS_CONN_HANDLE_NONE;
 static bool notifications_enabled;
+static bool service_enabled;
+static bool stack_initialized;
 static uint8_t own_address_type;
 static int gap_event(struct ble_gap_event *event, void *argument);
 
@@ -98,14 +100,14 @@ static int gap_event(struct ble_gap_event *event, void *argument)
             notifications_enabled = false;
             ESP_LOGI(TAG, "NUS client connected");
         } else {
-            advertise();
+            if (service_enabled) advertise();
         }
         return 0;
     case BLE_GAP_EVENT_DISCONNECT:
         connection_handle = BLE_HS_CONN_HANDLE_NONE;
         notifications_enabled = false;
         ESP_LOGI(TAG, "NUS client disconnected");
-        advertise();
+        if (service_enabled) advertise();
         return 0;
     case BLE_GAP_EVENT_SUBSCRIBE:
         if (event->subscribe.attr_handle == tx_value_handle) {
@@ -121,7 +123,7 @@ static int gap_event(struct ble_gap_event *event, void *argument)
 
 static void on_sync(void)
 {
-    if (ble_hs_id_infer_auto(0, &own_address_type) == 0) {
+    if (service_enabled && ble_hs_id_infer_auto(0, &own_address_type) == 0) {
         advertise();
     }
 }
@@ -135,8 +137,10 @@ static void host_task(void *argument)
 
 esp_err_t opencat_ble_nus_start(void)
 {
-    if (rx_stream != NULL) {
-        return ESP_ERR_INVALID_STATE;
+    if (stack_initialized) {
+        service_enabled = true;
+        if (connection_handle == BLE_HS_CONN_HANDLE_NONE) advertise();
+        return ESP_OK;
     }
     rx_stream = xStreamBufferCreate(OPENCAT_BLE_NUS_RX_CAPACITY, 1);
     if (rx_stream == NULL) {
@@ -157,12 +161,15 @@ esp_err_t opencat_ble_nus_start(void)
     if (error != 0) {
         return ESP_FAIL;
     }
+    stack_initialized = true;
+    service_enabled = true;
     nimble_port_freertos_init(host_task);
     return ESP_OK;
 }
 
 esp_err_t opencat_ble_nus_stop(void)
 {
+    service_enabled = false;
     int result = ble_gap_adv_stop();
     if (result != 0 && result != BLE_HS_EALREADY) {
         return ESP_FAIL;
