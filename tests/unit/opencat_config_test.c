@@ -13,6 +13,12 @@ int main(void)
     assert(config.tcp_port == 5000 && config.rigctld_port == 4532);
     assert(config.usb_driver == OPENCAT_CONFIG_USB_DRIVER_AUTO);
     assert(config.data_bits == 8U && config.stop_bits == 1U && config.parity == 0U);
+    assert(strcmp(config.web_username, "OpenCat") == 0);
+    assert(strcmp(config.web_password, "OpenCat") == 0);
+
+    strcpy(config.web_username, "bad:name");
+    assert(!opencat_config_validate(&config));
+    opencat_config_defaults(&config);
 
     config.usb_vendor_id = 0x10C4U;
     assert(!opencat_config_validate(&config));
@@ -51,13 +57,12 @@ int main(void)
     assert(strcmp(destination, "safe") == 0);
     assert(!opencat_config_copy_text(destination, sizeof(destination), "too-long-value"));
 
-    assert(opencat_config_authorization_valid("Bearer secret", "secret"));
-    assert(!opencat_config_authorization_valid("bearer secret", "secret"));
-    assert(!opencat_config_authorization_valid("Bearer secret ", "secret"));
-    assert(!opencat_config_authorization_valid("Basic secret", "secret"));
-    assert(!opencat_config_authorization_valid("Bearer secret", "different"));
-    assert(!opencat_config_authorization_valid("Bearer secret", ""));
-    assert(!opencat_config_authorization_valid("Bearer secret", NULL));
+    assert(opencat_config_authorization_valid("Basic T3BlbkNhdDpPcGVuQ2F0", "OpenCat", "OpenCat"));
+    assert(!opencat_config_authorization_valid("basic T3BlbkNhdDpPcGVuQ2F0", "OpenCat", "OpenCat"));
+    assert(!opencat_config_authorization_valid("Basic T3BlbkNhdDpPcGVuQ2F0 ", "OpenCat", "OpenCat"));
+    assert(!opencat_config_authorization_valid("Basic T3BlbkNhdDpPcGVuQ2F0", "OpenCat", "wrong"));
+    assert(!opencat_config_authorization_valid("Basic T3BlbkNhdDpPcGVuQ2F0", "", "OpenCat"));
+    assert(!opencat_config_authorization_valid("Basic T3BlbkNhdDpPcGVuQ2F0", "OpenCat", NULL));
 
     assert(opencat_config_number_valid(5000.0, 1, 65535));
     assert(!opencat_config_number_valid(65537.0, 1, 65535));

@@ -1,6 +1,5 @@
 #include "esp_err.h"
 #include "esp_log.h"
-#include "esp_random.h"
 #include <stdio.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
@@ -21,40 +20,21 @@ static portMUX_TYPE cat_router_mux = portMUX_INITIALIZER_UNLOCKED;
 static opencat_config_t bridge_config;
 static opencat_wifi_service_t wifi_service = OPENCAT_WIFI_SERVICE_INITIALIZER;
 static opencat_config_server_t config_server;
-static char config_token[OPENCAT_CONFIG_AUTH_TOKEN_MAX + 1U];
 
-static void generate_setup_secrets(opencat_config_t *config)
+static void configure_first_run_ap(opencat_config_t *config)
 {
-    uint8_t random_bytes[16];
-    esp_fill_random(random_bytes, sizeof(random_bytes));
-    (void)snprintf(config->wifi_ssid, sizeof(config->wifi_ssid), "OpenCAT-Setup");
-    (void)snprintf(config->wifi_password, sizeof(config->wifi_password),
-                   "OC-%02x%02x%02x%02x%02x%02x", (unsigned)random_bytes[0],
-                   (unsigned)random_bytes[1], (unsigned)random_bytes[2],
-                   (unsigned)random_bytes[3], (unsigned)random_bytes[4],
-                   (unsigned)random_bytes[5]);
-    for (size_t index = 0; index < sizeof(random_bytes); ++index) {
-        (void)snprintf(&config_token[index * 2U], 3U, "%02x", (unsigned)random_bytes[index]);
-    }
+    (void)snprintf(config->wifi_ssid, sizeof(config->wifi_ssid), "OpenCat");
+    (void)snprintf(config->wifi_password, sizeof(config->wifi_password), "OpenCAT-Setup");
     config->wifi_station_enabled = 0U;
     config->wifi_access_point_enabled = 1U;
-    memset(random_bytes, 0, sizeof(random_bytes));
 }
 
 static esp_err_t start_local_setup(void)
 {
     if (bridge_config.wifi_station_enabled == 0U &&
         bridge_config.wifi_access_point_enabled == 0U) {
-        generate_setup_secrets(&bridge_config);
-        ESP_LOGW(TAG, "First-run setup AP credentials (read locally over USB-UART): SSID=%s password=%s",
-                 bridge_config.wifi_ssid, bridge_config.wifi_password);
-    } else {
-        uint8_t random_bytes[16];
-        esp_fill_random(random_bytes, sizeof(random_bytes));
-        for (size_t index = 0; index < sizeof(random_bytes); ++index) {
-            (void)snprintf(&config_token[index * 2U], 3U, "%02x", (unsigned)random_bytes[index]);
-        }
-        memset(random_bytes, 0, sizeof(random_bytes));
+        configure_first_run_ap(&bridge_config);
+        ESP_LOGI(TAG, "First-run setup AP is OpenCat; open http://192.168.4.1/");
     }
 
     esp_err_t error = opencat_wifi_service_start(&wifi_service, &bridge_config);
@@ -63,14 +43,13 @@ static esp_err_t start_local_setup(void)
         return error;
     }
     opencat_config_server_init(&config_server);
-    error = opencat_config_server_start(&config_server, config_token);
+    error = opencat_config_server_start(&config_server);
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "Could not start local configuration page: %s", esp_err_to_name(error));
         (void)opencat_wifi_service_stop(&wifi_service);
         return error;
     }
     ESP_LOGI(TAG, "Configuration page is available on the configured local network");
-    ESP_LOGI(TAG, "Temporary configuration bearer token (read locally over USB-UART): %s", config_token);
     return ESP_OK;
 }
 

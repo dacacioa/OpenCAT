@@ -2,12 +2,25 @@
 
 #include <string.h>
 
-#define OPENCAT_CONFIG_VERSION 2U
+#define OPENCAT_CONFIG_VERSION 3U
 
 static bool supported_radio_profile(const char *profile)
 {
     return strcmp(profile, "auto") == 0 || strcmp(profile, "qmx") == 0 ||
            strcmp(profile, "icom-ic7300") == 0 || strcmp(profile, "manual") == 0;
+}
+
+static bool basic_auth_text_valid(const char *text, bool username)
+{
+    if (text == NULL || text[0] == '\0') {
+        return false;
+    }
+    for (const unsigned char *cursor = (const unsigned char *)text; *cursor != '\0'; ++cursor) {
+        if (*cursor < 0x20U || *cursor > 0x7EU || (username && *cursor == ':')) {
+            return false;
+        }
+    }
+    return true;
 }
 
 void opencat_config_defaults(opencat_config_t *config)
@@ -17,6 +30,8 @@ void opencat_config_defaults(opencat_config_t *config)
     }
     memset(config, 0, sizeof(*config));
     config->version = OPENCAT_CONFIG_VERSION;
+    (void)strcpy(config->web_username, "OpenCat");
+    (void)strcpy(config->web_password, "OpenCat");
     (void)strcpy(config->radio_profile, "auto");
     config->baud_rate = 9600;
     config->usb_driver = OPENCAT_CONFIG_USB_DRIVER_AUTO;
@@ -48,10 +63,14 @@ bool opencat_config_validate(const opencat_config_t *config)
     }
     if (strnlen(config->wifi_ssid, sizeof(config->wifi_ssid)) >= sizeof(config->wifi_ssid) ||
         strnlen(config->wifi_password, sizeof(config->wifi_password)) >= sizeof(config->wifi_password) ||
+        strnlen(config->web_username, sizeof(config->web_username)) >= sizeof(config->web_username) ||
+        strnlen(config->web_password, sizeof(config->web_password)) >= sizeof(config->web_password) ||
         strnlen(config->radio_profile, sizeof(config->radio_profile)) >= sizeof(config->radio_profile)) {
         return false;
     }
-    if (!supported_radio_profile(config->radio_profile)) {
+    if (!basic_auth_text_valid(config->web_username, true) ||
+        !basic_auth_text_valid(config->web_password, false) ||
+        !supported_radio_profile(config->radio_profile)) {
         return false;
     }
     if (config->wifi_station_enabled && config->wifi_ssid[0] == '\0') {
@@ -77,26 +96,54 @@ bool opencat_config_copy_text(char *destination, size_t capacity, const char *so
     return true;
 }
 
-bool opencat_config_authorization_valid(const char *header, const char *token)
+bool opencat_config_authorization_valid(const char *header, const char *username,
+                                        const char *password)
 {
-    static const char prefix[] = "Bearer ";
-    if (header == NULL || token == NULL || token[0] == '\0') {
+    static const char prefix[] = "Basic ";
+    static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    if (header == NULL || username == NULL || password == NULL || username[0] == '\0' ||
+        password[0] == '\0') {
         return false;
     }
-    size_t token_length = strnlen(token, OPENCAT_CONFIG_AUTH_TOKEN_MAX + 1U);
-    if (token_length == 0U || token_length > OPENCAT_CONFIG_AUTH_TOKEN_MAX) {
+    const size_t username_length = strnlen(username, OPENCAT_CONFIG_USERNAME_CAPACITY);
+    const size_t password_length = strnlen(password, OPENCAT_CONFIG_PASSWORD_CAPACITY);
+    if (username_length == 0U || username_length >= OPENCAT_CONFIG_USERNAME_CAPACITY ||
+        password_length == 0U || password_length >= OPENCAT_CONFIG_PASSWORD_CAPACITY) {
         return false;
     }
-    size_t header_length = strnlen(header, sizeof(prefix) - 1U + OPENCAT_CONFIG_AUTH_TOKEN_MAX + 1U);
-    size_t expected_length = sizeof(prefix) - 1U + token_length;
+    uint8_t credentials[OPENCAT_CONFIG_USERNAME_CAPACITY + OPENCAT_CONFIG_PASSWORD_CAPACITY];
+    memcpy(credentials, username, username_length);
+    credentials[username_length] = ':';
+    memcpy(&credentials[username_length + 1U], password, password_length);
+    const size_t credential_length = username_length + 1U + password_length;
+    char encoded[OPENCAT_CONFIG_AUTH_VALUE_MAX + 1U];
+    size_t encoded_length = 0U;
+    for (size_t index = 0U; index < credential_length; index += 3U) {
+        const uint32_t first = credentials[index];
+        const uint32_t second = index + 1U < credential_length ? credentials[index + 1U] : 0U;
+        const uint32_t third = index + 2U < credential_length ? credentials[index + 2U] : 0U;
+        const uint32_t block = (first << 16U) | (second << 8U) | third;
+        encoded[encoded_length++] = alphabet[(block >> 18U) & 0x3FU];
+        encoded[encoded_length++] = alphabet[(block >> 12U) & 0x3FU];
+        encoded[encoded_length++] = index + 1U < credential_length
+                                        ? alphabet[(block >> 6U) & 0x3FU]
+                                        : '=';
+        encoded[encoded_length++] = index + 2U < credential_length
+                                        ? alphabet[block & 0x3FU]
+                                        : '=';
+    }
+    const size_t header_length = strnlen(header, sizeof(prefix) - 1U + sizeof(encoded));
+    const size_t expected_length = sizeof(prefix) - 1U + encoded_length;
     unsigned difference = (unsigned)(header_length ^ expected_length);
     for (size_t index = 0; index < expected_length; ++index) {
         unsigned actual = index < header_length ? (unsigned char)header[index] : 0U;
         unsigned expected = index < sizeof(prefix) - 1U
                                 ? (unsigned char)prefix[index]
-                                : (unsigned char)token[index - (sizeof(prefix) - 1U)];
+                                : (unsigned char)encoded[index - (sizeof(prefix) - 1U)];
         difference |= actual ^ expected;
     }
+    memset(credentials, 0, sizeof(credentials));
+    memset(encoded, 0, sizeof(encoded));
     return difference == 0U;
 }
 

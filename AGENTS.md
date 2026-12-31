@@ -20,7 +20,7 @@ OpenCAT is a universal wireless CAT bridge for amateur radio transceivers. Every
 - Never activate PTT, CW, RTS, or DTR during discovery.
 - Do not probe unknown radios indiscriminately. Begin with passive USB descriptor inspection.
 - BLE NUS remains a standard transparent byte transport. Management features use a separate service.
-- Bridge-mode first-run configuration uses an isolated WPA2 setup AP; setup credentials are generated per boot and printed only to the local USB-UART debug console. Configuration UI changes must remain authenticated and must not log Wi-Fi passwords.
+- Bridge-mode first-run configuration uses WPA2 AP `OpenCat` with temporary Wi-Fi key `OpenCAT-Setup` and web login `OpenCat` / `OpenCat`. The web login must remain editable and passwords must be redacted from responses and logs. HTTP Basic is plain HTTP and must stay on the protected setup AP or a trusted LAN.
 - A saved radio profile or USB chipset ID does not prove radio identity. Keep passive descriptors separate from CAT protocol selection; do not claim auto-detection until bridge runtime enumeration selects and opens the correct interface and profile conservatively.
 - Do not claim transmission blocking, electrical safety, radio compatibility, or hardware validation without evidence.
 - Pin toolchain and component versions. Document licenses and security-relevant changes.

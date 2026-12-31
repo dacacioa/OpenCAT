@@ -8,15 +8,21 @@
 
 #define CONFIG_NAMESPACE "opencat"
 #define CONFIG_KEY "settings"
-static bool authorized(httpd_req_t *request, const char *token)
+static esp_err_t read_config(opencat_config_t *config);
+
+static bool authorized(httpd_req_t *request)
 {
     char header[160];
-    if (token == NULL || token[0] == '\0' ||
-        httpd_req_get_hdr_value_len(request, "Authorization") >= sizeof(header) ||
+    if (httpd_req_get_hdr_value_len(request, "Authorization") >= sizeof(header) ||
         httpd_req_get_hdr_value_str(request, "Authorization", header, sizeof(header)) != ESP_OK) {
         return false;
     }
-    return opencat_config_authorization_valid(header, token);
+    opencat_config_t config;
+    if (read_config(&config) != ESP_OK) {
+        return false;
+    }
+    return opencat_config_authorization_valid(header, config.web_username,
+                                               config.web_password);
 }
 
 static esp_err_t read_config(opencat_config_t *config)
@@ -101,7 +107,7 @@ static esp_err_t status_get(httpd_req_t *request)
 
 static esp_err_t config_get(httpd_req_t *request)
 {
-    if (!authorized(request, ((opencat_config_server_t *)request->user_ctx)->authorization_token)) {
+    if (!authorized(request)) {
         httpd_resp_set_status(request, "401 Unauthorized");
         return httpd_resp_sendstr(request, "Unauthorized");
     }
@@ -116,6 +122,8 @@ static esp_err_t config_get(httpd_req_t *request)
     }
     cJSON_AddStringToObject(root, "wifiSsid", config.wifi_ssid);
     cJSON_AddStringToObject(root, "wifiPassword", "");
+    cJSON_AddStringToObject(root, "webUsername", config.web_username);
+    cJSON_AddStringToObject(root, "webPassword", "");
     cJSON_AddStringToObject(root, "radioProfile", config.radio_profile);
     cJSON_AddNumberToObject(root, "baudRate", config.baud_rate);
     cJSON_AddNumberToObject(root, "usbVendorId", config.usb_vendor_id);
@@ -146,7 +154,7 @@ static esp_err_t config_get(httpd_req_t *request)
 
 static esp_err_t config_put(httpd_req_t *request)
 {
-    if (!authorized(request, ((opencat_config_server_t *)request->user_ctx)->authorization_token)) {
+    if (!authorized(request)) {
         httpd_resp_set_status(request, "401 Unauthorized");
         return httpd_resp_sendstr(request, "Unauthorized");
     }
@@ -175,13 +183,21 @@ static esp_err_t config_put(httpd_req_t *request)
     esp_err_t error = read_config(&config);
     bool valid = error == ESP_OK &&
                  copy_json_string(root, "wifiSsid", config.wifi_ssid, sizeof(config.wifi_ssid)) &&
-                 copy_json_string(root, "radioProfile", config.radio_profile, sizeof(config.radio_profile));
+                 copy_json_string(root, "radioProfile", config.radio_profile, sizeof(config.radio_profile)) &&
+                 copy_json_string(root, "webUsername", config.web_username, sizeof(config.web_username));
     cJSON *password = cJSON_GetObjectItemCaseSensitive(root, "wifiPassword");
     if (valid && password != NULL) {
         valid = cJSON_IsString(password) &&
                 (password->valuestring[0] == '\0' ||
                  opencat_config_copy_text(config.wifi_password, sizeof(config.wifi_password),
                                           password->valuestring));
+    }
+    cJSON *web_password = cJSON_GetObjectItemCaseSensitive(root, "webPassword");
+    if (valid && web_password != NULL) {
+        valid = cJSON_IsString(web_password) &&
+                (web_password->valuestring[0] == '\0' ||
+                 opencat_config_copy_text(config.web_password, sizeof(config.web_password),
+                                          web_password->valuestring));
     }
     cJSON *baud = cJSON_GetObjectItemCaseSensitive(root, "baudRate");
     cJSON *usb_vendor = cJSON_GetObjectItemCaseSensitive(root, "usbVendorId");
@@ -242,7 +258,7 @@ static esp_err_t config_put(httpd_req_t *request)
 
 static esp_err_t config_factory_reset(httpd_req_t *request)
 {
-    if (!authorized(request, ((opencat_config_server_t *)request->user_ctx)->authorization_token)) {
+    if (!authorized(request)) {
         httpd_resp_set_status(request, "401 Unauthorized");
         return httpd_resp_sendstr(request, "Unauthorized");
     }
@@ -269,7 +285,10 @@ static esp_err_t page_get(httpd_req_t *request)
         "label,input,button{display:block;width:100%;margin:.4rem 0 1rem;padding:.65rem;box-sizing:border-box}input{background:#192630;color:inherit;border:1px solid #60727a}"
         "button{background:#55d6be;border:0;font-weight:bold}output{white-space:pre-wrap}</style>"
         "<h1>OpenCAT setup</h1><p id=\"status\">Loading device status…</p>"
-        "<form id=\"config\"><label>Configuration token<input id=\"token\" type=\"password\" autocomplete=\"off\" required></label>"
+        "<form id=\"config\"><h2>Web login</h2><label>Username<input id=\"authUser\" value=\"OpenCat\" autocomplete=\"username\" required></label>"
+        "<label>Password<input id=\"authPassword\" type=\"password\" value=\"OpenCat\" autocomplete=\"current-password\" required></label>"
+        "<h2>Change web credentials</h2><label>New username<input id=\"webUser\" maxlength=\"32\" value=\"OpenCat\"></label>"
+        "<label>New password (leave blank to keep current)<input id=\"webPassword\" type=\"password\" maxlength=\"64\" autocomplete=\"new-password\"></label>"
         "<label>Wi-Fi network name<input id=\"ssid\" maxlength=\"32\"></label>"
         "<label>Wi-Fi password (leave blank to keep current)<input id=\"password\" type=\"password\" maxlength=\"64\" autocomplete=\"new-password\"></label>"
         "<label>Radio profile<select id=\"profile\"><option value=\"auto\">Automatic (passive detection)</option><option value=\"qmx\">QRP Labs QMX</option><option value=\"icom-ic7300\">Icom IC-7300</option><option value=\"manual\">Manual / other radio</option></select></label>"
@@ -292,12 +311,12 @@ static esp_err_t page_get(httpd_req_t *request)
         "<label>Import configuration file<input id=\"import\" type=\"file\" accept=\"application/json,.json\"></label>"
         "<button id=\"reset\" type=\"button\">Factory reset</button><output id=\"result\"></output><script>";
     static const char page_script[] =
-        "const $=id=>document.getElementById(id);fetch('/api/status').then(r=>r.json()).then(s=>$('status').textContent=`${s.firmware} — USB: ${s.usb}; BLE: ${s.ble}; Radio: ${s.radio}`);"
-        "$('load').onclick=async()=>{const r=await fetch('/api/config',{headers:{'Authorization':'Bearer '+$('token').value}});if(!r.ok){$('result').textContent='Load failed: '+await r.text();return}const c=await r.json();$('ssid').value=c.wifiSsid;$('profile').value=c.radioProfile;$('baud').value=c.baudRate;$('vid').value=c.usbVendorId.toString(16).padStart(4,'0');$('pid').value=c.usbProductId.toString(16).padStart(4,'0');$('driver').value=c.usbDriver;$('interface').value=c.usbInterface;$('dataBits').value=c.dataBits;$('stopBits').value=c.stopBits;$('parity').value=c.parity;$('tcp').value=c.tcpPort;$('rig').value=c.rigctldPort;$('station').checked=c.wifiStationEnabled;$('ap').checked=c.wifiAccessPointEnabled;$('password').value='';$('result').textContent='Current configuration loaded. Wi-Fi password remains hidden.'};"
-        "$('config').onsubmit=async e=>{e.preventDefault();const auth={'Authorization':'Bearer '+$('token').value,'Content-Type':'application/json'};const current=await fetch('/api/config',{headers:auth});if(!current.ok){$('result').textContent='Authorization failed.';return}const c=await current.json();const parseHex=id=>{const v=$(id).value.trim();if(v===''||v==='0000')return 0;if(!/^[0-9a-fA-F]{1,4}$/.test(v))return NaN;return Number.parseInt(v,16)};c.wifiSsid=$('ssid').value;c.wifiPassword=$('password').value;c.radioProfile=$('profile').value;c.baudRate=Number($('baud').value);c.usbVendorId=parseHex('vid');c.usbProductId=parseHex('pid');c.usbDriver=Number($('driver').value);c.usbInterface=Number($('interface').value);c.dataBits=Number($('dataBits').value);c.stopBits=Number($('stopBits').value);c.parity=Number($('parity').value);c.tcpPort=Number($('tcp').value);c.rigctldPort=Number($('rig').value);c.wifiStationEnabled=$('station').checked;c.wifiAccessPointEnabled=$('ap').checked;if(!Number.isInteger(c.usbVendorId)||!Number.isInteger(c.usbProductId)||c.usbVendorId>65535||c.usbProductId>65535){$('result').textContent='USB IDs must be hexadecimal values from 0000 to FFFF.';return}if((c.usbVendorId===0)!==(c.usbProductId===0)){$('result').textContent='Enter both USB IDs or leave both at zero.';return}const r=await fetch('/api/config',{method:'PUT',headers:auth,body:JSON.stringify(c)});$('result').textContent=r.ok?'Saved. Restart the bridge to apply the radio configuration.':'Save failed: '+await r.text();if(r.ok)$('password').value=''};"
-        "$('export').onclick=async()=>{const r=await fetch('/api/config/export',{headers:{'Authorization':'Bearer '+$('token').value}});if(!r.ok){$('result').textContent='Export failed: '+await r.text();return}const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='opencat-config.json';a.click();URL.revokeObjectURL(a.href)};"
-        "$('import').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>768){$('result').textContent='Import rejected: file exceeds 768 bytes.';e.target.value='';return}try{const c=JSON.parse(await f.text());if(!c||typeof c!=='object'||Array.isArray(c))throw Error('Expected a JSON object');if(!c.wifiPassword)c.wifiPassword='';const r=await fetch('/api/config/import',{method:'PUT',headers:{'Authorization':'Bearer '+$('token').value,'Content-Type':'application/json'},body:JSON.stringify(c)});$('result').textContent=r.ok?'Configuration imported.':'Import rejected: '+await r.text()}catch(err){$('result').textContent='Import rejected: invalid JSON.'}e.target.value=''};"
-        "$('reset').onclick=async()=>{if(!confirm('Reset OpenCAT configuration to factory defaults?'))return;const r=await fetch('/api/config',{method:'DELETE',headers:{'Authorization':'Bearer '+$('token').value}});$('result').textContent=r.ok?'Factory defaults saved.':'Reset failed: '+await r.text()};</script></html>";
+        "const $=id=>document.getElementById(id),auth=()=> 'Basic '+btoa($('authUser').value+':'+$('authPassword').value),headers=()=>({'Authorization':auth()});fetch('/api/status').then(r=>r.json()).then(s=>$('status').textContent=`${s.firmware} — USB: ${s.usb}; BLE: ${s.ble}; Radio: ${s.radio}`);"
+        "$('load').onclick=async()=>{const r=await fetch('/api/config',{headers:headers()});if(!r.ok){$('result').textContent='Load failed: '+await r.text();return}const c=await r.json();$('ssid').value=c.wifiSsid;$('profile').value=c.radioProfile;$('webUser').value=c.webUsername;$('baud').value=c.baudRate;$('vid').value=c.usbVendorId.toString(16).padStart(4,'0');$('pid').value=c.usbProductId.toString(16).padStart(4,'0');$('driver').value=c.usbDriver;$('interface').value=c.usbInterface;$('dataBits').value=c.dataBits;$('stopBits').value=c.stopBits;$('parity').value=c.parity;$('tcp').value=c.tcpPort;$('rig').value=c.rigctldPort;$('station').checked=c.wifiStationEnabled;$('ap').checked=c.wifiAccessPointEnabled;$('password').value='';$('webPassword').value='';$('result').textContent='Current configuration loaded. Stored passwords remain hidden.'};"
+        "$('config').onsubmit=async e=>{e.preventDefault();const authHeaders={...headers(),'Content-Type':'application/json'},current=await fetch('/api/config',{headers:authHeaders});if(!current.ok){$('result').textContent='Login failed. Check the current web username and password.';return}const c=await current.json();const parseHex=id=>{const v=$(id).value.trim();if(v===''||v==='0000')return 0;if(!/^[0-9a-fA-F]{1,4}$/.test(v))return NaN;return Number.parseInt(v,16)};c.wifiSsid=$('ssid').value;c.wifiPassword=$('password').value;c.webUsername=$('webUser').value;c.webPassword=$('webPassword').value;c.radioProfile=$('profile').value;c.baudRate=Number($('baud').value);c.usbVendorId=parseHex('vid');c.usbProductId=parseHex('pid');c.usbDriver=Number($('driver').value);c.usbInterface=Number($('interface').value);c.dataBits=Number($('dataBits').value);c.stopBits=Number($('stopBits').value);c.parity=Number($('parity').value);c.tcpPort=Number($('tcp').value);c.rigctldPort=Number($('rig').value);c.wifiStationEnabled=$('station').checked;c.wifiAccessPointEnabled=$('ap').checked;if(!Number.isInteger(c.usbVendorId)||!Number.isInteger(c.usbProductId)||c.usbVendorId>65535||c.usbProductId>65535){$('result').textContent='USB IDs must be hexadecimal values from 0000 to FFFF.';return}if((c.usbVendorId===0)!==(c.usbProductId===0)){$('result').textContent='Enter both USB IDs or leave both at zero.';return}const r=await fetch('/api/config',{method:'PUT',headers:authHeaders,body:JSON.stringify(c)});$('result').textContent=r.ok?'Saved. Restart the bridge to apply radio and network settings.':'Save failed: '+await r.text();if(r.ok){if($('webPassword').value)$('authPassword').value=$('webPassword').value;$('authUser').value=$('webUser').value;$('password').value='';$('webPassword').value=''}};"
+        "$('export').onclick=async()=>{const r=await fetch('/api/config/export',{headers:headers()});if(!r.ok){$('result').textContent='Export failed: '+await r.text();return}const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='opencat-config.json';a.click();URL.revokeObjectURL(a.href)};"
+        "$('import').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>768){$('result').textContent='Import rejected: file exceeds 768 bytes.';e.target.value='';return}try{const c=JSON.parse(await f.text());if(!c||typeof c!=='object'||Array.isArray(c))throw Error('Expected a JSON object');if(!c.wifiPassword)c.wifiPassword='';if(!c.webPassword)c.webPassword='';const r=await fetch('/api/config/import',{method:'PUT',headers:{...headers(),'Content-Type':'application/json'},body:JSON.stringify(c)});$('result').textContent=r.ok?'Configuration imported.':'Import rejected: '+await r.text()}catch(err){$('result').textContent='Import rejected: invalid JSON.'}e.target.value=''};"
+        "$('reset').onclick=async()=>{if(!confirm('Reset OpenCAT configuration to factory defaults?'))return;const r=await fetch('/api/config',{method:'DELETE',headers:headers()});$('result').textContent=r.ok?'Factory defaults saved. Log in again with OpenCat / OpenCat.':'Reset failed: '+await r.text();if(r.ok){$('authUser').value='OpenCat';$('authPassword').value='OpenCat'}};</script></html>";
     httpd_resp_set_type(request, "text/html; charset=utf-8");
     esp_err_t error = httpd_resp_send_chunk(request, page_header, HTTPD_RESP_USE_STRLEN);
     if (error != ESP_OK) {
@@ -310,14 +329,11 @@ static esp_err_t page_get(httpd_req_t *request)
     return httpd_resp_send_chunk(request, NULL, 0);
 }
 
-esp_err_t opencat_config_server_start(opencat_config_server_t *server,
-                                      const char *authorization_token)
+esp_err_t opencat_config_server_start(opencat_config_server_t *server)
 {
-    if (server == NULL || authorization_token == NULL || authorization_token[0] == '\0' ||
-        strlen(authorization_token) > 120U || server->http_server != NULL) {
+    if (server == NULL || server->http_server != NULL) {
         return ESP_ERR_INVALID_ARG;
     }
-    server->authorization_token = authorization_token;
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.uri_match_fn = httpd_uri_match_wildcard;
     config.max_uri_handlers = 8;
@@ -339,7 +355,6 @@ esp_err_t opencat_config_server_start(opencat_config_server_t *server,
         if (error != ESP_OK) {
             (void)httpd_stop(server->http_server);
             server->http_server = NULL;
-            server->authorization_token = NULL;
             return error;
         }
     }
@@ -361,7 +376,6 @@ esp_err_t opencat_config_server_stop(opencat_config_server_t *server)
     esp_err_t error = httpd_stop(server->http_server);
     if (error == ESP_OK) {
         server->http_server = NULL;
-        server->authorization_token = NULL;
     }
     return error;
 }

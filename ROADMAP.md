@@ -74,12 +74,12 @@
    - [x] Add an opt-in Wi-Fi lifecycle component with Station or WPA2 AP policy and bounded reconnect attempts.
    - [x] Add authenticated configuration export, validated import, and factory reset controls with redacted Wi-Fi secrets.
    - [x] Start the bridge's local configuration service from validated NVS settings.
-   - [x] Add first-run WPA2 setup AP with random credentials and bearer token reported over the local USB-UART console.
+   - [x] Add first-run WPA2 setup AP (`OpenCat`, Wi-Fi password `OpenCAT-Setup`) and editable `OpenCat` / `OpenCat` web credentials.
    - [x] Extend saved radio settings with profile, VID/PID, driver, interface, and serial framing; load them from NVS when the bridge starts.
    - [x] Add configuration page fields for saved radio and USB serial settings.
    - [ ] Enumerate USB descriptors in bridge runtime, identify supported radios conservatively, and apply matching profiles on each connection/reboot.
    - [ ] Expose TCP services on the selected local network only after secure provisioning and add mDNS discovery.
-   - [x] Add embedded configuration UI and bearer-token access for configuration reads and writes.
+   - [x] Add embedded configuration UI and HTTP Basic authentication for configuration reads and writes.
 6. A documented rigctld-compatible subset.
    - [x] Add a host-tested read-only default-protocol command handler for frequency, mode, VFO, and supported-mode query responses.
    - [x] Add an ESP-IDF callback-backed TCP listener with client ownership and timeout handling.

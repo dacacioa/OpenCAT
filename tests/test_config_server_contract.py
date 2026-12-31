@@ -11,7 +11,9 @@ SERVER_SOURCE = (ROOT / "firmware" / "components" / "config_server" / "config_se
 class ConfigServerContractTests(unittest.TestCase):
     def test_password_is_never_returned_and_blank_update_preserves_it(self):
         self.assertIn('cJSON_AddStringToObject(root, "wifiPassword", "")', SERVER_SOURCE)
+        self.assertIn('cJSON_AddStringToObject(root, "webPassword", "")', SERVER_SOURCE)
         self.assertIn('password->valuestring[0] == \'\\0\'', SERVER_SOURCE)
+        self.assertIn('web_password->valuestring[0] == \'\\0\'', SERVER_SOURCE)
 
     def test_mutation_authenticates_before_reading_bounded_body(self):
         auth_check = SERVER_SOURCE.index("if (!authorized(request")
@@ -36,9 +38,12 @@ class ConfigServerContractTests(unittest.TestCase):
             self.assertIn(f'"{field}"', SERVER_SOURCE)
         self.assertIn('option value=\\"qmx\\"', SERVER_SOURCE)
         self.assertIn('option value=\\"icom-ic7300\\"', SERVER_SOURCE)
-        self.assertIn("Restart the bridge to apply the radio configuration.", SERVER_SOURCE)
+        self.assertIn("Restart the bridge to apply radio and network settings.", SERVER_SOURCE)
+        self.assertIn('value=\\"OpenCat\\"', SERVER_SOURCE)
+        self.assertIn("'Authorization':auth()", SERVER_SOURCE)
+        self.assertNotIn("Bearer ", SERVER_SOURCE)
         self.assertIn("Load current configuration", SERVER_SOURCE)
-        self.assertIn("headers:{'Authorization':'Bearer '+$('token').value}", SERVER_SOURCE)
+        self.assertIn("auth=()=> 'Basic '+btoa", SERVER_SOURCE)
 
     def test_configuration_read_is_not_cached(self):
         config_get = SERVER_SOURCE[SERVER_SOURCE.index("static esp_err_t config_get"):SERVER_SOURCE.index("static esp_err_t config_put")]
