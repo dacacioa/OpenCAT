@@ -30,7 +30,7 @@ Last updated: 2026-12-31
 
 ## Build and tests
 
-- Firmware build: GitHub CI passed both passive diagnostics and bridge configurations on commit `7fc6915` (run 52971903297). The current CI run checks FTDI and active raw TCP bridge routing.
+- Firmware build: GitHub CI passed passive diagnostics, manual-driver bridge, and auto-selected chipset bridge configurations, including USB drivers, Wi-Fi policy component, raw TCP routing, and the QMX rigctld transaction adapter. The latest full firmware run is 52979764052.
 - Unit tests: 31 Python-discovered host tests pass locally, including Wi-Fi mode/password policy, QMX rigctld parsing/formatting, USB serial VID/PID matching, fragmented CAT reply framing, router owner isolation, and rigctld listener error recovery. CI host validation passed on commit `c7e8369` (run 52979764052). Portable configuration, USB parser, QMX rigctld, and router C fixtures passed local AddressSanitizer and UndefinedBehaviorSanitizer runs.
 - Site/manifest validation: passes locally against the current development manifest.
 - ESP-IDF TCP, BLE, USB adapter, configuration, Wi-Fi, QMX rigctld backend, and bridge components compiled in diagnostic and manual bridge configurations in CI run 52974175841, including FTDI and CH34x. Passive driver-candidate reporting and the third auto-select bridge configuration compiled successfully in CI run 52975231861. Split rigctld ownership and the timed QMX router transaction compiled successfully in CI run 52979764052.
