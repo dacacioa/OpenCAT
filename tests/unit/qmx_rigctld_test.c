@@ -160,7 +160,7 @@ static void test_fragmented_router_transaction_and_owner_isolation(void)
         .radio_reply_length = sizeof(reply) - 1U,
         .fragment_size = 2U,
     };
-    opencat_qmx_router_transaction_t transaction = {
+    opencat_cat_router_transaction_t transaction = {
         .router = &router,
         .monotonic_ms = fake_now,
         .delay_ms = fake_delay,
@@ -187,7 +187,7 @@ static void test_router_transaction_timeout_and_wrong_owner(void)
     opencat_cat_router_t router;
     opencat_cat_router_init(&router);
     router_fixture_t fixture = {.router = &router};
-    opencat_qmx_router_transaction_t transaction = {
+    opencat_cat_router_transaction_t transaction = {
         .router = &router,
         .monotonic_ms = fake_now,
         .delay_ms = fake_delay,
