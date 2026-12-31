@@ -39,6 +39,9 @@
    - [ ] Implement and compile the ESP-IDF CDC-ACM CAT adapter.
    - [ ] Validate QMX USB identity, serial settings, and read-only responses with hardware.
 2. BLE Nordic UART Service bridge and HaLo compatibility validation.
+   - [x] Add an ESP-IDF NUS component with standard UUIDs, bounded RX, MTU-aware notifications, and start/stop lifecycle.
+   - [ ] Connect NUS to the CAT router and USB serial lifecycle in bridge build mode.
+   - [ ] Review pairing/encryption policy and validate HaLo on hardware.
 3. Icom CI-V and CP210x support.
    - [x] Add a host simulator for read-only CI-V frequency and mode queries with configurable addresses.
    - [x] Test packed BCD frequency bytes, binary framing, fragmentation, and address filtering.
@@ -46,6 +49,9 @@
    - [ ] Validate with IC-7300 hardware.
 4. Additional profiles, detection, and USB serial drivers.
 5. Wi-Fi, raw CAT TCP, and local configuration.
+   - [x] Add ESP-IDF raw CAT and read-only rigctld TCP service components with loopback-only defaults.
+   - [ ] Connect the TCP services to a running radio backend and configurable Wi-Fi mode.
+   - [ ] Add embedded configuration UI and authentication policy.
 6. A documented rigctld-compatible subset.
    - [x] Add a host-tested read-only default-protocol command handler for frequency, mode, VFO, and supported-mode query responses.
    - [ ] Add TCP listener, client ownership, timeout, and live radio backend integration.
