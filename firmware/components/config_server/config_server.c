@@ -223,7 +223,7 @@ static esp_err_t config_factory_reset(httpd_req_t *request)
 
 static esp_err_t page_get(httpd_req_t *request)
 {
-    static const char page[] =
+    static const char page_header[] =
         "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">"
         "<title>OpenCAT setup</title><style>body{font:1rem system-ui;max-width:42rem;margin:2rem auto;padding:0 1rem;background:#101820;color:#eef4f7}"
         "label,input,button{display:block;width:100%;margin:.4rem 0 1rem;padding:.65rem;box-sizing:border-box}input{background:#192630;color:inherit;border:1px solid #60727a}"
@@ -238,18 +238,28 @@ static esp_err_t page_get(httpd_req_t *request)
         "<label>rigctld TCP port<input id=\"rig\" type=\"number\" min=\"1\" max=\"65535\" value=\"4532\"></label>"
         "<label><input id=\"station\" type=\"checkbox\"> Enable Wi-Fi station mode</label>"
         "<label><input id=\"ap\" type=\"checkbox\"> Enable Wi-Fi access point mode</label>"
-        "<button type=\"button\" id=\"load\">Load current configuration</button><button>Save configuration</button></form><h2>Backup and reset</h2>"
+        "<button id=\"load\" type=\"button\">Load current configuration</button>"
+        "<button>Save configuration</button></form><h2>Backup and reset</h2>"
         "<button id=\"export\" type=\"button\">Export redacted configuration</button>"
         "<label>Import configuration file<input id=\"import\" type=\"file\" accept=\"application/json,.json\"></label>"
-        "<button id=\"reset\" type=\"button\">Factory reset</button><output id=\"result\"></output>"
-        "<script>const $=id=>document.getElementById(id);fetch('/api/status').then(r=>r.json()).then(s=>$('status').textContent=`${s.firmware} — USB: ${s.usb}; BLE: ${s.ble}; Radio: ${s.radio}`);"
-        "$('load').onclick=async()=>{const r=await fetch('/api/config',{headers:{'Authorization':'Bearer '+$('token').value}});if(!r.ok){$('result').textContent='Authorization failed.';return}const c=await r.json();$('ssid').value=c.wifiSsid;$('profile').value=c.radioProfile;$('baud').value=c.baudRate;$('tcp').value=c.tcpPort;$('rig').value=c.rigctldPort;$('station').checked=c.wifiStationEnabled;$('ap').checked=c.wifiAccessPointEnabled;$('result').textContent='Configuration loaded.'};"
-        "$('config').onsubmit=async e=>{e.preventDefault();const auth={'Authorization':'Bearer '+$('token').value,'Content-Type':'application/json'};const current=await fetch('/api/config',{headers:auth});if(!current.ok){$('result').textContent='Authorization failed.';return}const c=await current.json();c.wifiSsid=$('ssid').value;c.wifiPassword=$('password').value;c.radioProfile=$('profile').value;c.baudRate=Number($('baud').value);c.tcpPort=Number($('tcp').value);c.rigctldPort=Number($('rig').value);c.wifiStationEnabled=$('station').checked;c.wifiAccessPointEnabled=$('ap').checked;const r=await fetch('/api/config',{method:'PUT',headers:auth,body:JSON.stringify(c)});$('result').textContent=r.ok?'Saved. Restart affected services to apply changes.':'Save failed: '+await r.text();if(r.ok)$('password').value=''};</script></html>";
+        "<button id=\"reset\" type=\"button\">Factory reset</button><output id=\"result\"></output><script>";
+    static const char page_script[] =
+        "const $=id=>document.getElementById(id);fetch('/api/status').then(r=>r.json()).then(s=>$('status').textContent=`${s.firmware} — USB: ${s.usb}; BLE: ${s.ble}; Radio: ${s.radio}`);"
+        "$('load').onclick=async()=>{const r=await fetch('/api/config',{headers:{'Authorization':'Bearer '+$('token').value}});if(!r.ok){$('result').textContent='Load failed: '+await r.text();return}const c=await r.json();$('ssid').value=c.wifiSsid;$('profile').value=c.radioProfile;$('baud').value=c.baudRate;$('tcp').value=c.tcpPort;$('rig').value=c.rigctldPort;$('station').checked=c.wifiStationEnabled;$('ap').checked=c.wifiAccessPointEnabled;$('password').value='';$('result').textContent='Current configuration loaded. Wi-Fi password remains hidden.'};"
+        "$('config').onsubmit=async e=>{e.preventDefault();const auth={'Authorization':'Bearer '+$('token').value,'Content-Type':'application/json'};const current=await fetch('/api/config',{headers:auth});if(!current.ok){$('result').textContent='Authorization failed.';return}const c=await current.json();c.wifiSsid=$('ssid').value;c.wifiPassword=$('password').value;c.radioProfile=$('profile').value;c.baudRate=Number($('baud').value);c.tcpPort=Number($('tcp').value);c.rigctldPort=Number($('rig').value);c.wifiStationEnabled=$('station').checked;c.wifiAccessPointEnabled=$('ap').checked;const r=await fetch('/api/config',{method:'PUT',headers:auth,body:JSON.stringify(c)});$('result').textContent=r.ok?'Saved. Restart affected services to apply changes.':'Save failed: '+await r.text();if(r.ok)$('password').value=''};"
         "$('export').onclick=async()=>{const r=await fetch('/api/config/export',{headers:{'Authorization':'Bearer '+$('token').value}});if(!r.ok){$('result').textContent='Export failed: '+await r.text();return}const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='opencat-config.json';a.click();URL.revokeObjectURL(a.href)};"
         "$('import').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>768){$('result').textContent='Import rejected: file exceeds 768 bytes.';e.target.value='';return}try{const c=JSON.parse(await f.text());if(!c||typeof c!=='object'||Array.isArray(c))throw Error('Expected a JSON object');if(!c.wifiPassword)c.wifiPassword='';const r=await fetch('/api/config/import',{method:'PUT',headers:{'Authorization':'Bearer '+$('token').value,'Content-Type':'application/json'},body:JSON.stringify(c)});$('result').textContent=r.ok?'Configuration imported.':'Import rejected: '+await r.text()}catch(err){$('result').textContent='Import rejected: invalid JSON.'}e.target.value=''};"
         "$('reset').onclick=async()=>{if(!confirm('Reset OpenCAT configuration to factory defaults?'))return;const r=await fetch('/api/config',{method:'DELETE',headers:{'Authorization':'Bearer '+$('token').value}});$('result').textContent=r.ok?'Factory defaults saved.':'Reset failed: '+await r.text()};</script></html>";
     httpd_resp_set_type(request, "text/html; charset=utf-8");
-    return httpd_resp_sendstr(request, page);
+    esp_err_t error = httpd_resp_send_chunk(request, page_header, HTTPD_RESP_USE_STRLEN);
+    if (error != ESP_OK) {
+        return error;
+    }
+    error = httpd_resp_send_chunk(request, page_script, HTTPD_RESP_USE_STRLEN);
+    if (error != ESP_OK) {
+        return error;
+    }
+    return httpd_resp_send_chunk(request, NULL, 0);
 }
 
 esp_err_t opencat_config_server_start(opencat_config_server_t *server,
