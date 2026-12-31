@@ -84,7 +84,7 @@
    - [x] Enumerate USB descriptors in bridge runtime, identify supported radios conservatively, and apply matching profiles on each connection/reboot when evidence is strong.
    - [x] Handle radio disconnect/reconnect and keep CAT transports unavailable until a serial radio link is open.
    - [x] Start raw CAT and supported read-only rigctld listeners only when saved opt-in settings are enabled and a radio serial link is open.
-   - [ ] Compile the latest runtime discovery and gated listener integration in ESP-IDF CI.
+   - [x] Compile runtime discovery and gated listener integration in ESP-IDF CI (run 53026416235).
    - [ ] Verify runtime enumeration, reconnect, and local-network discovery on hardware.
    - [x] Add embedded configuration UI and HTTP Basic authentication for configuration reads and writes.
 6. A documented rigctld-compatible subset.
