@@ -148,6 +148,23 @@ static void test_string_descriptor_conversion(void)
     const uint8_t too_long[] = {6, 3, 'A', 0, 'B', 0};
     assert(opencat_usb_string_descriptor_to_ascii(too_long, sizeof(too_long), text, 2) ==
            OPENCAT_USB_PARSE_MALFORMED);
+
+    const uint8_t zero_length[] = {0, 3};
+    memset(text, 'x', sizeof(text));
+    assert(opencat_usb_string_descriptor_to_ascii(zero_length, sizeof(zero_length), text, sizeof(text)) ==
+           OPENCAT_USB_PARSE_MALFORMED);
+    assert(text[0] == '\0');
+
+    const uint8_t one_byte_length[] = {1, 3};
+    assert(opencat_usb_string_descriptor_to_ascii(one_byte_length, sizeof(one_byte_length), text, sizeof(text)) ==
+           OPENCAT_USB_PARSE_MALFORMED);
+    assert(text[0] == '\0');
+
+    /* A hostile bLength must never make the parser read past the supplied byte span. */
+    const uint8_t truncated[] = {8, 3, 'Q', 0};
+    assert(opencat_usb_string_descriptor_to_ascii(truncated, sizeof(truncated), text, sizeof(text)) ==
+           OPENCAT_USB_PARSE_MALFORMED);
+    assert(text[0] == '\0');
 }
 
 int main(void)

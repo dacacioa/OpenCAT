@@ -99,18 +99,27 @@ static void report_device(usb_host_client_handle_t client, uint8_t address)
 
     char manufacturer[64] = "";
     char product[64] = "";
+    bool manufacturer_valid = false;
+    bool product_valid = false;
     usb_device_info_t device_info = {0};
     err = usb_host_device_info(device, &device_info);
     if (err == ESP_OK) {
         if (device_info.str_desc_manufacturer != NULL) {
             const uint8_t *bytes = device_info.str_desc_manufacturer->val;
-            (void)opencat_usb_string_descriptor_to_ascii(bytes, bytes[0], manufacturer, sizeof(manufacturer));
+            manufacturer_valid = opencat_usb_string_descriptor_to_ascii(
+                                     bytes, bytes[0], manufacturer, sizeof(manufacturer)) ==
+                                 OPENCAT_USB_PARSE_OK;
         }
         if (device_info.str_desc_product != NULL) {
             const uint8_t *bytes = device_info.str_desc_product->val;
-            (void)opencat_usb_string_descriptor_to_ascii(bytes, bytes[0], product, sizeof(product));
+            product_valid = opencat_usb_string_descriptor_to_ascii(
+                                bytes, bytes[0], product, sizeof(product)) ==
+                            OPENCAT_USB_PARSE_OK;
         }
-        ESP_LOGI(TAG, "USB manufacturer='%s' product='%s'", manufacturer, product);
+        /* USB identity strings can contain user- or vendor-supplied identifying data. */
+        ESP_LOGI(TAG, "USB manufacturer descriptor=%s product descriptor=%s",
+                 manufacturer_valid ? "valid" : "unavailable",
+                 product_valid ? "valid" : "unavailable");
     } else {
         ESP_LOGW(TAG, "Could not read USB string descriptors: %s", esp_err_to_name(err));
     }
