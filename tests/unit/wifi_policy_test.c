@@ -20,6 +20,10 @@ int main(void)
     assert(opencat_wifi_policy_select(&config) == OPENCAT_WIFI_POLICY_INVALID);
     (void)strcpy(config.wifi_password, "secure-pass");
     assert(opencat_wifi_policy_select(&config) == OPENCAT_WIFI_POLICY_ACCESS_POINT);
+    (void)memset(config.wifi_password, 'x', sizeof(config.wifi_password) - 1U);
+    config.wifi_password[sizeof(config.wifi_password) - 1U] = '\0';
+    assert(opencat_wifi_policy_select(&config) == OPENCAT_WIFI_POLICY_INVALID);
+    (void)strcpy(config.wifi_password, "secure-pass");
 
     config.wifi_station_enabled = 1U;
     assert(opencat_wifi_policy_select(&config) == OPENCAT_WIFI_POLICY_UNSUPPORTED);
