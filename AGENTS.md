@@ -67,7 +67,7 @@ Read `docs/hardware/electrical-safety.md` before changing USB Host power, pin, o
 
 ## Current milestone boundary
 
-Host-portable CAT simulators, protocol fixtures, and testable transport logic may be developed without the Freenove board. Clearly mark simulator-only results and do not claim USB enumeration, serial-driver operation, VBUS behavior, radio compatibility, or physical validation. Serialize access to the portable CAT router externally before connecting concurrent RTOS tasks. Board-specific electrical changes and hardware tests remain blocked until the board is available; follow `docs/hardware/electrical-safety.md` before connecting a radio.
+Continue implementing all software layers that can be compiled, host-tested, or simulator-tested without the Freenove board, including USB class adapters, radio profiles, BLE, TCP, rigctld, configuration, CI, and installer work. Keep the passive diagnostic image available as the default until bridge firmware has a separate build configuration. Clearly mark simulator-only results and do not claim USB enumeration, serial-driver operation with real devices, VBUS behavior, radio compatibility, or physical validation. Serialize access to the portable CAT router externally before connecting concurrent RTOS tasks. Physical electrical inspection and hardware-in-loop tests remain blocked; follow `docs/hardware/electrical-safety.md` before connecting a radio.
 
 Rigctld work must name the exact protocol subset implemented. Keep transmission and radio write operations out of the initial rigctld handler; a generic CAT transport can still carry such commands and must not be described as transmission-safe.
 
