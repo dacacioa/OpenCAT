@@ -48,7 +48,7 @@
    - [x] Add a manually configured NUS-to-USB-serial byte pump with radio I/O disabled by default.
    - [x] Add a separate CI build configuration that compiles the bridge radio path without flashing hardware.
    - [x] Route bridge bytes through the single-owner CAT router; claim on BLE connect and release/clear queues on disconnect.
-   - [ ] Start and connect the TCP service with the synchronized router and transport lifecycle callbacks.
+   - [x] Start the loopback-only raw CAT TCP service in bridge mode and route its exclusive session through the synchronized CAT router and USB byte pump.
    - [ ] Review pairing/encryption policy and validate HaLo on hardware.
    - [ ] Validate NUS interoperability with HaLo on hardware.
 3. Icom CI-V and CP210x support.
@@ -67,7 +67,7 @@
    - [x] Add ESP-IDF raw CAT and read-only rigctld TCP service components with loopback-only defaults.
    - [x] Add embedded HTTP status/configuration service and NVS-backed settings validation.
    - [x] Add an English setup page and authenticated configuration writes.
-   - [ ] Connect the TCP services to a running radio backend and configurable Wi-Fi mode.
+   - [ ] Add configurable Wi-Fi Station/AP lifecycle and expose TCP services on the selected local network only after secure provisioning.
    - [x] Add embedded configuration UI and bearer-token access for configuration reads and writes.
 6. A documented rigctld-compatible subset.
    - [x] Add a host-tested read-only default-protocol command handler for frequency, mode, VFO, and supported-mode query responses.

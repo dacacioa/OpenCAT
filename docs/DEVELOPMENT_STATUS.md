@@ -6,10 +6,10 @@ Last updated: 2026-12-31
 
 - Public repository initialized for OpenCAT development.
 - ESP-IDF 5.5.2 baseline and ESP32-S3 firmware project skeleton.
-- ESP-IDF component manifest pins Espressif USB Host CDC-ACM v2.5.0, CP210x VCP v2.2.0, and FTDI VCP v2.1.1.
+- ESP-IDF component manifest pins Espressif USB Host CDC-ACM v2.5.0, CP210x VCP v2.2.0, and FTDI VCP v2.1.1. The FTDI dependency and adapter path are awaiting the current firmware CI result.
 - ESP-IDF Kconfig selects passive diagnostics by default or an experimental bridge entry point. The bridge can start a manually VID/PID/interface/serial-configured NUS-to-USB byte pump; radio I/O remains disabled by default.
 - Embedded HTTP configuration service with NVS persistence, bounded validation, authenticated configuration reads and writes, Wi-Fi password redaction, and an English setup page. It is not started by either application mode yet.
-- The explicit bridge mode claims the CAT router for BLE while a NUS central is connected, routes both byte directions through bounded queues, and releases the session on disconnect. Pending chunks are retained across serial and BLE backpressure.
+- The explicit bridge mode routes the USB serial pump to whichever CAT router owner holds the session. BLE claims the session while a NUS central is connected; raw TCP can claim it when BLE is idle. The loopback-only raw CAT listener starts only in bridge mode. Pending chunks are retained across serial and BLE backpressure, and late radio bytes are discarded when ownership changes.
 - Passive USB Host diagnostic application. It queues host events, reports device VID/PID, string-descriptor availability, and interface/endpoint descriptors. Manufacturer/product text is used in memory for passive matching but is not written to logs. It does not issue CAT payloads or manipulate radio control signals.
 - Portable C descriptor parser reports interfaces, endpoints, and CDC communication/data class indicators, and converts bounded UTF-16LE string descriptors to safe printable ASCII. It rejects truncated and malformed descriptor streams.
 - Static GitHub Pages installer with ESP Web Tools, development-channel selection, and explicit unavailable-image state.
@@ -17,9 +17,9 @@ Last updated: 2026-12-31
 - Host-side QMX CAT byte-stream simulator for documented read-only `FA;`, `MD;`, and `IF;` queries. It ignores write commands and does not model USB or physical radio behavior.
 - Portable C CAT router component with single-client ownership, bounded 256-byte directional queues, and partial-write backpressure semantics. BLE bridge claims/releases ownership and routes bytes through it.
 - The bridge installs a FreeRTOS portMUX synchronizer for router calls. The portable router remains unsynchronized unless a caller installs matching lock/unlock callbacks before sharing it between tasks. Host concurrency tests verify byte ordering.
-- ESP-IDF USB serial adapter API for generic CDC-ACM, Espressif CP210x VCP, and FTDI FT232/FT231 VCP, with bounded receive chunks, timeout-based I/O, serial line coding, and RTS/DTR forced low. It is compiled into the component graph but not started by the diagnostic application. The newly added FTDI dependency still needs its CI firmware build result.
+- ESP-IDF USB serial adapter API for generic CDC-ACM, Espressif CP210x VCP, and FTDI FT232/FT231 VCP, with bounded receive chunks, timeout-based I/O, serial line coding, and RTS/DTR forced low. FTDI was added in the latest change and its dependency still requires CI firmware compilation.
 - Host-tested read-only rigctld default-protocol handler for frequency, mode, VFO, and supported-mode queries. The ESP-IDF callback-backed listener exists but is not yet integrated with a live radio backend or validated against Hamlib clients.
-- ESP-IDF TCP socket service component for raw CAT (port 5000) and a callback-backed read-only rigctld subset (port 4532); both default to loopback binding. It is not started by the diagnostic firmware.
+- ESP-IDF TCP socket service component for raw CAT (port 5000) and a callback-backed read-only rigctld subset (port 4532); both default to loopback binding. Raw CAT is started in the explicitly selected bridge mode and shares router ownership with BLE. rigctld remains inactive because no live query backend is available.
 - Host-side Icom CI-V simulator for read-only frequency/mode queries, packed BCD frequency encoding, and configurable controller/radio addresses.
 - Portable radio profile registry and passive evidence matcher. Host tests cover QMX product-string matching, reject manufacturer-only and generic Kenwood CAT identification, and distinguish USB serial chipset identity from radio model identity. The matcher is not wired into the runtime.
 - Public installer: https://dacacioa.github.io/OpenCAT/
@@ -28,10 +28,10 @@ Last updated: 2026-12-31
 
 ## Build and tests
 
-- Firmware build: GitHub CI passed both passive diagnostics and the manually configured bridge radio path on commit `a357842` (run 52970494426). This includes the CAT router, radio detection, configuration hardening, and passive USB string retrieval.
-- Unit tests: 24 Python-discovered host tests pass locally. CI run 52971517568 passed the 24-test suite before the latest concurrent ownership assertion was added; a fresh run is queued. The tests include portable C descriptor/string-parser, synchronized CAT-router ownership/ordering, configuration-validation, BLE notification chunking, and radio detection tests; configuration API source-contract checks; QMX and Icom simulators; and rigctld command/TCP fixtures. The portable configuration and USB parser C tests passed AddressSanitizer and UndefinedBehaviorSanitizer locally.
+- Firmware build: GitHub CI passed both passive diagnostics and bridge configurations on commit `7fc6915` (run 52971903297). The current CI run checks FTDI and active raw TCP bridge routing.
+- Unit tests: 27 Python-discovered host tests pass locally, including rigctld backend failure recovery, CRLF handling, invalid ASCII, and oversized command checks. CI host validation passed for commits through `7fc6915`; the current firmware CI run includes the FTDI dependency and bridge TCP routing. The tests include portable C descriptor/string-parser, synchronized CAT-router ownership/ordering, configuration-validation, BLE notification chunking, and radio detection tests; configuration API source-contract checks; QMX and Icom simulators; and rigctld command/TCP fixtures. The portable configuration and USB parser C tests passed AddressSanitizer and UndefinedBehaviorSanitizer locally.
 - Site/manifest validation: passes locally against the current development manifest.
-- ESP-IDF TCP, BLE, USB adapter, configuration, and bridge components compiled in both configurations in CI run 52970494426. The new router synchronization changes require a fresh CI build.
+- ESP-IDF TCP, BLE, USB adapter, configuration, and bridge components compiled in both configurations in CI run 52970494426. Router synchronization compiled in CI run 52971903297; FTDI and active raw TCP bridge changes are pending the current CI run.
 - Site/manifest validation: passed against manifest generated from the actual ESP-IDF `flasher_args.json`; component offsets were read from build metadata and all three image SHA-256 values were checked.
 - Hardware tests: not run; Freenove N8R8 is unavailable.
 - GitHub Actions CI and Pages deployment passed for commit `a357842`.
@@ -45,9 +45,9 @@ Last updated: 2026-12-31
 - USB host peripheral pin routing and VBUS source/control are not configured per-board. Electrical design is unverified.
 - The passive diagnostic parser identifies CDC communication/data interface classes only. The serial adapter code supports CDC-ACM, CP210x, and FTDI FT232/FT231; CH34x is not implemented. Driver selection is configured manually; automatic USB chipset selection remains pending.
 - The USB serial adapter and BLE pump compile in the selectable bridge build but are not part of the default diagnostic runtime. The CP210x VCP component API does not expose USB address selection, so the current adapter is limited to one matching CP210x device. The manually configured bridge path currently has no reconnect/profile persistence.
-- The bridge path uses synchronized router ownership for BLE, but does not start raw TCP/rigctld listeners because Wi-Fi and service lifecycle integration are still incomplete. The serial profile is manually configured and not verified with physical hardware. Error/reconnect policy and persisted profile selection remain incomplete.
+- The bridge path starts raw TCP with loopback-only binding and synchronized single-owner arbitration. Wi-Fi Station/AP lifecycle is not implemented yet, so other network devices cannot reach the listener. rigctld is not started because a live protocol query backend is still missing. Serial profile selection remains manual; reconnect and persisted profile behavior remain incomplete.
 - Radio profiles and evidence scoring are host-tested and now run during passive diagnostic enumeration using manufacturer/product strings. They are not yet used to configure bridge startup.
-- The raw TCP, rigctld, and configuration services are not started by the diagnostic or bridge app. The router now supports synchronized concurrent callers, but no network client is wired into the runtime. QMX and Icom simulators do not validate physical radio behavior. Wi-Fi provisioning and web configuration-to-runtime application are incomplete.
+- The diagnostic app does not start network services. The bridge app starts only raw CAT TCP on loopback; rigctld and the configuration HTTP server remain inactive. Wi-Fi provisioning and applying saved web configuration to the runtime are incomplete. QMX and Icom simulators do not validate physical radio behavior.
 - Installer publishes only a development diagnostic image generated from actual `flasher_args.json` data. It is not hardware tested and must not be used with a radio before electrical validation.
 - All compatibility and hardware status remains planned/unverified.
 
@@ -60,4 +60,4 @@ Last updated: 2026-12-31
 
 ## Recommended next task
 
-Integrate Wi-Fi/configuration lifecycle and the TCP services with the synchronized router, then use passive radio detection to select a manually verified bridge profile. Keep physical enumeration, VBUS checks, HaLo interoperability, and radio CAT validation pending until the Freenove board is electrically inspected.
+Implement and integrate Wi-Fi Station/AP lifecycle with secure local provisioning, then bind raw CAT TCP to the selected local network and add a real read-only rigctld backend where the radio protocol supports it. Keep physical enumeration, VBUS checks, HaLo interoperability, and radio CAT validation pending until the Freenove board is electrically inspected.
