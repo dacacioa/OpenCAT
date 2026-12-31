@@ -1,7 +1,6 @@
 #include "config_server.h"
 
 #include <string.h>
-#include <stdio.h>
 
 #include "cJSON.h"
 #include "nvs.h"
@@ -9,8 +8,6 @@
 
 #define CONFIG_NAMESPACE "opencat"
 #define CONFIG_KEY "settings"
-#define REQUEST_LIMIT 768U
-
 static bool authorized(httpd_req_t *request, const char *token)
 {
     char header[160];
@@ -19,21 +16,7 @@ static bool authorized(httpd_req_t *request, const char *token)
         httpd_req_get_hdr_value_str(request, "Authorization", header, sizeof(header)) != ESP_OK) {
         return false;
     }
-    char expected[sizeof(header)];
-    int count = snprintf(expected, sizeof(expected), "Bearer %s", token);
-    if (count < 0 || (size_t)count >= sizeof(expected)) {
-        return false;
-    }
-    size_t left = strlen(header);
-    size_t right = strlen(expected);
-    unsigned difference = (unsigned)(left ^ right);
-    size_t maximum = left > right ? left : right;
-    for (size_t index = 0; index < maximum; ++index) {
-        unsigned a = index < left ? (unsigned char)header[index] : 0U;
-        unsigned b = index < right ? (unsigned char)expected[index] : 0U;
-        difference |= a ^ b;
-    }
-    return difference == 0U;
+    return opencat_config_authorization_valid(header, token);
 }
 
 static esp_err_t read_config(opencat_config_t *config)
@@ -50,7 +33,14 @@ static esp_err_t read_config(opencat_config_t *config)
     size_t length = sizeof(*config);
     error = nvs_get_blob(handle, CONFIG_KEY, config, &length);
     nvs_close(handle);
-    if (error != ESP_OK || length != sizeof(*config) || !opencat_config_validate(config)) {
+    if (error == ESP_ERR_NVS_NOT_FOUND) {
+        opencat_config_defaults(config);
+        return ESP_OK;
+    }
+    if (error != ESP_OK) {
+        return error;
+    }
+    if (!opencat_config_blob_valid(config, length)) {
         opencat_config_defaults(config);
         return ESP_OK;
     }
@@ -103,6 +93,10 @@ static esp_err_t status_get(httpd_req_t *request)
 
 static esp_err_t config_get(httpd_req_t *request)
 {
+    if (!authorized(request, ((opencat_config_server_t *)request->user_ctx)->authorization_token)) {
+        httpd_resp_set_status(request, "401 Unauthorized");
+        return httpd_resp_sendstr(request, "Unauthorized");
+    }
     opencat_config_t config;
     esp_err_t error = read_config(&config);
     if (error != ESP_OK) {
@@ -137,11 +131,11 @@ static esp_err_t config_put(httpd_req_t *request)
         httpd_resp_set_status(request, "401 Unauthorized");
         return httpd_resp_sendstr(request, "Unauthorized");
     }
-    if (request->content_len == 0 || request->content_len > REQUEST_LIMIT) {
+    if (!opencat_config_body_length_valid(request->content_len)) {
         httpd_resp_set_status(request, "413 Content Too Large");
         return httpd_resp_sendstr(request, "Invalid request size");
     }
-    char body[REQUEST_LIMIT + 1U];
+    char body[OPENCAT_CONFIG_HTTP_BODY_MAX + 1U];
     size_t offset = 0;
     while (offset < request->content_len) {
         int received = httpd_req_recv(request, body + offset, request->content_len - offset);
@@ -177,21 +171,16 @@ static esp_err_t config_put(httpd_req_t *request)
     cJSON *access_point = cJSON_GetObjectItemCaseSensitive(root, "wifiAccessPointEnabled");
     valid = valid && cJSON_IsNumber(baud) && cJSON_IsNumber(tcp) && cJSON_IsNumber(rig) &&
             cJSON_IsBool(station) && cJSON_IsBool(access_point);
+    valid = valid && opencat_config_number_valid(baud->valuedouble, 300U, 3000000U) &&
+            opencat_config_number_valid(tcp->valuedouble, 1U, UINT16_MAX) &&
+            opencat_config_number_valid(rig->valuedouble, 1U, UINT16_MAX);
     if (valid) {
-        valid = baud->valuedouble >= 300.0 && baud->valuedouble <= 3000000.0 &&
-                tcp->valuedouble >= 1.0 && tcp->valuedouble <= 65535.0 &&
-                rig->valuedouble >= 1.0 && rig->valuedouble <= 65535.0 &&
-                baud->valuedouble == (double)(uint32_t)baud->valuedouble &&
-                tcp->valuedouble == (double)(uint16_t)tcp->valuedouble &&
-                rig->valuedouble == (double)(uint16_t)rig->valuedouble;
-        if (valid) {
-            config.baud_rate = (uint32_t)baud->valuedouble;
-            config.tcp_port = (uint16_t)tcp->valuedouble;
-            config.rigctld_port = (uint16_t)rig->valuedouble;
-            config.wifi_station_enabled = cJSON_IsTrue(station);
-            config.wifi_access_point_enabled = cJSON_IsTrue(access_point);
-            valid = opencat_config_validate(&config);
-        }
+        config.baud_rate = (uint32_t)baud->valuedouble;
+        config.tcp_port = (uint16_t)tcp->valuedouble;
+        config.rigctld_port = (uint16_t)rig->valuedouble;
+        config.wifi_station_enabled = cJSON_IsTrue(station);
+        config.wifi_access_point_enabled = cJSON_IsTrue(access_point);
+        valid = opencat_config_validate(&config);
     }
     cJSON_Delete(root);
     if (!valid) {
@@ -226,8 +215,7 @@ static esp_err_t page_get(httpd_req_t *request)
         "<label><input id=\"ap\" type=\"checkbox\"> Enable Wi-Fi access point mode</label>"
         "<button>Save configuration</button></form><output id=\"result\"></output>"
         "<script>const $=id=>document.getElementById(id);fetch('/api/status').then(r=>r.json()).then(s=>$('status').textContent=`${s.firmware} — USB: ${s.usb}; BLE: ${s.ble}; Radio: ${s.radio}`);"
-        "fetch('/api/config').then(r=>r.json()).then(c=>{$('ssid').value=c.wifiSsid;$('profile').value=c.radioProfile;$('baud').value=c.baudRate;$('tcp').value=c.tcpPort;$('rig').value=c.rigctldPort;$('station').checked=c.wifiStationEnabled;$('ap').checked=c.wifiAccessPointEnabled});"
-        "$('config').onsubmit=async e=>{e.preventDefault();const c=await (await fetch('/api/config')).json();c.wifiSsid=$('ssid').value;c.wifiPassword=$('password').value;c.radioProfile=$('profile').value;c.baudRate=Number($('baud').value);c.tcpPort=Number($('tcp').value);c.rigctldPort=Number($('rig').value);c.wifiStationEnabled=$('station').checked;c.wifiAccessPointEnabled=$('ap').checked;const r=await fetch('/api/config',{method:'PUT',headers:{'Authorization':'Bearer '+$('token').value,'Content-Type':'application/json'},body:JSON.stringify(c)});$('result').textContent=r.ok?'Saved. Restart affected services to apply changes.':'Save failed: '+await r.text()};</script></html>";
+        "$('config').onsubmit=async e=>{e.preventDefault();const auth={'Authorization':'Bearer '+$('token').value,'Content-Type':'application/json'};const current=await fetch('/api/config',{headers:auth});if(!current.ok){$('result').textContent='Authorization failed.';return}const c=await current.json();c.wifiSsid=$('ssid').value;c.wifiPassword=$('password').value;c.radioProfile=$('profile').value;c.baudRate=Number($('baud').value);c.tcpPort=Number($('tcp').value);c.rigctldPort=Number($('rig').value);c.wifiStationEnabled=$('station').checked;c.wifiAccessPointEnabled=$('ap').checked;const r=await fetch('/api/config',{method:'PUT',headers:auth,body:JSON.stringify(c)});$('result').textContent=r.ok?'Saved. Restart affected services to apply changes.':'Save failed: '+await r.text();if(r.ok)$('password').value=''};</script></html>";
     httpd_resp_set_type(request, "text/html; charset=utf-8");
     return httpd_resp_sendstr(request, page);
 }

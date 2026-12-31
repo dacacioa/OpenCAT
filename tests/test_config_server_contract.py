@@ -1,0 +1,35 @@
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SERVER_SOURCE = (ROOT / "firmware" / "components" / "config_server" / "config_server.c").read_text(
+    encoding="utf-8"
+)
+
+
+class ConfigServerContractTests(unittest.TestCase):
+    def test_password_is_never_returned_and_blank_update_preserves_it(self):
+        self.assertIn('cJSON_AddStringToObject(root, "wifiPassword", "")', SERVER_SOURCE)
+        self.assertIn('password->valuestring[0] == \'\\0\'', SERVER_SOURCE)
+
+    def test_mutation_authenticates_before_reading_bounded_body(self):
+        auth_check = SERVER_SOURCE.index("if (!authorized(request")
+        body_size_check = SERVER_SOURCE.index("opencat_config_body_length_valid(request->content_len)")
+        body_receive = SERVER_SOURCE.index("httpd_req_recv(request")
+        self.assertLess(auth_check, body_size_check)
+        self.assertLess(body_size_check, body_receive)
+
+    def test_config_read_and_write_routes_are_authenticated(self):
+        config_get = SERVER_SOURCE[SERVER_SOURCE.index("static esp_err_t config_get"):SERVER_SOURCE.index("static esp_err_t config_put")]
+        config_put = SERVER_SOURCE[SERVER_SOURCE.index("static esp_err_t config_put"):SERVER_SOURCE.index("static esp_err_t page_get")]
+        self.assertIn("authorized(request", config_get)
+        self.assertIn("authorized(request", config_put)
+
+    def test_page_uses_text_content_instead_of_html_injection_sink(self):
+        self.assertIn("textContent=", SERVER_SOURCE)
+        self.assertNotIn("innerHTML", SERVER_SOURCE)
+
+
+if __name__ == "__main__":
+    unittest.main()
