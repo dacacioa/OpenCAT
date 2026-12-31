@@ -7,6 +7,27 @@
 #include "esp_err.h"
 
 #define OPENCAT_BLE_NUS_RX_CAPACITY 512U
+#define OPENCAT_BLE_MANAGEMENT_DIAGNOSTICS_CAPACITY 96U
+#define OPENCAT_BLE_MANAGEMENT_CAPABILITIES_CAPACITY 96U
+
+typedef struct {
+    char firmware_version[24];
+    char hardware_version[32];
+    char radio_profile[24];
+    char radio_model[48];
+    char detection_confidence[16];
+    char usb_status[24];
+    char serial_settings[64];
+    char diagnostics[OPENCAT_BLE_MANAGEMENT_DIAGNOSTICS_CAPACITY];
+    char capabilities[OPENCAT_BLE_MANAGEMENT_CAPABILITIES_CAPACITY];
+} opencat_ble_management_status_t;
+
+typedef esp_err_t (*opencat_ble_management_status_provider_t)(
+    opencat_ble_management_status_t *status, void *context);
+
+/* Register a read-only status provider before starting the NUS service. */
+esp_err_t opencat_ble_management_set_status_provider(
+    opencat_ble_management_status_provider_t provider, void *context);
 
 /* Start the NUS peripheral. Call once after the ESP-IDF controller is ready. */
 esp_err_t opencat_ble_nus_start(void);

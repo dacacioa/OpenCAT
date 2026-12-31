@@ -2,6 +2,7 @@
 
 #include <string.h>
 #include <stdbool.h>
+#include <stdio.h>
 
 #include "ble_nus_chunks.h"
 #include "esp_log.h"
@@ -24,6 +25,22 @@ static const ble_uuid128_t rx_uuid = BLE_UUID128_INIT(
 static const ble_uuid128_t tx_uuid = BLE_UUID128_INIT(
     0x9e, 0xca, 0xdc, 0x24, 0x0e, 0xe5, 0xa9, 0xe0, 0x93, 0xf3, 0xa3, 0xb5, 0x03, 0x00, 0x40, 0x6e);
 
+/* Canonical UUIDs are documented in docs/protocols/ble-management.md. */
+static const ble_uuid128_t management_service_uuid = BLE_UUID128_INIT(
+    0x00, 0x54, 0x41, 0x43, 0x50, 0x4f, 0x4f, 0x8e, 0x3d, 0x4c, 0x2b, 0x1a, 0x01, 0xc0, 0xa1, 0xd1);
+static const ble_uuid128_t management_device_info_uuid = BLE_UUID128_INIT(
+    0x00, 0x54, 0x41, 0x43, 0x50, 0x4f, 0x4f, 0x8e, 0x3d, 0x4c, 0x2b, 0x1a, 0x02, 0xc0, 0xa1, 0xd1);
+static const ble_uuid128_t management_radio_identity_uuid = BLE_UUID128_INIT(
+    0x00, 0x54, 0x41, 0x43, 0x50, 0x4f, 0x4f, 0x8e, 0x3d, 0x4c, 0x2b, 0x1a, 0x03, 0xc0, 0xa1, 0xd1);
+static const ble_uuid128_t management_usb_status_uuid = BLE_UUID128_INIT(
+    0x00, 0x54, 0x41, 0x43, 0x50, 0x4f, 0x4f, 0x8e, 0x3d, 0x4c, 0x2b, 0x1a, 0x04, 0xc0, 0xa1, 0xd1);
+static const ble_uuid128_t management_serial_settings_uuid = BLE_UUID128_INIT(
+    0x00, 0x54, 0x41, 0x43, 0x50, 0x4f, 0x4f, 0x8e, 0x3d, 0x4c, 0x2b, 0x1a, 0x05, 0xc0, 0xa1, 0xd1);
+static const ble_uuid128_t management_diagnostics_uuid = BLE_UUID128_INIT(
+    0x00, 0x54, 0x41, 0x43, 0x50, 0x4f, 0x4f, 0x8e, 0x3d, 0x4c, 0x2b, 0x1a, 0x06, 0xc0, 0xa1, 0xd1);
+static const ble_uuid128_t management_capabilities_uuid = BLE_UUID128_INIT(
+    0x00, 0x54, 0x41, 0x43, 0x50, 0x4f, 0x4f, 0x8e, 0x3d, 0x4c, 0x2b, 0x1a, 0x07, 0xc0, 0xa1, 0xd1);
+
 static StreamBufferHandle_t rx_stream;
 static uint16_t tx_value_handle;
 static volatile uint16_t connection_handle = BLE_HS_CONN_HANDLE_NONE;
@@ -32,7 +49,24 @@ static bool service_enabled;
 static bool stack_initialized;
 static bool host_synced;
 static uint8_t own_address_type;
+static opencat_ble_management_status_provider_t management_status_provider;
+static void *management_status_context;
 static int gap_event(struct ble_gap_event *event, void *argument);
+
+typedef enum {
+    MANAGEMENT_DEVICE_INFO = 1,
+    MANAGEMENT_RADIO_IDENTITY,
+    MANAGEMENT_USB_STATUS,
+    MANAGEMENT_SERIAL_SETTINGS,
+    MANAGEMENT_DIAGNOSTICS,
+    MANAGEMENT_CAPABILITIES,
+} management_characteristic_t;
+static management_characteristic_t management_device_info_id = MANAGEMENT_DEVICE_INFO;
+static management_characteristic_t management_radio_identity_id = MANAGEMENT_RADIO_IDENTITY;
+static management_characteristic_t management_usb_status_id = MANAGEMENT_USB_STATUS;
+static management_characteristic_t management_serial_settings_id = MANAGEMENT_SERIAL_SETTINGS;
+static management_characteristic_t management_diagnostics_id = MANAGEMENT_DIAGNOSTICS;
+static management_characteristic_t management_capabilities_id = MANAGEMENT_CAPABILITIES;
 
 static int access_characteristic(uint16_t connection, uint16_t attr_handle,
                                  struct ble_gatt_access_ctxt *context, void *argument)
@@ -57,6 +91,96 @@ static int access_characteristic(uint16_t connection, uint16_t attr_handle,
     return 0;
 }
 
+static int access_management_characteristic(uint16_t connection, uint16_t attr_handle,
+                                            struct ble_gatt_access_ctxt *context,
+                                            void *argument)
+{
+    (void)connection;
+    (void)attr_handle;
+    if (context->op != BLE_GATT_ACCESS_OP_READ_CHR || argument == NULL) {
+        return BLE_ATT_ERR_READ_NOT_PERMITTED;
+    }
+
+    opencat_ble_management_status_t status = {
+        .firmware_version = "unavailable",
+        .hardware_version = "unverified",
+        .radio_profile = "unresolved",
+        .radio_model = "unknown",
+        .detection_confidence = "none",
+        .usb_status = "not connected",
+        .serial_settings = "unconfigured",
+        .diagnostics = "No diagnostics available",
+        .capabilities = "NUS;management-read-only",
+    };
+    if (management_status_provider != NULL &&
+        management_status_provider(&status, management_status_context) != ESP_OK) {
+        return BLE_ATT_ERR_UNLIKELY;
+    }
+    status.firmware_version[sizeof(status.firmware_version) - 1U] = '\0';
+    status.hardware_version[sizeof(status.hardware_version) - 1U] = '\0';
+    status.radio_profile[sizeof(status.radio_profile) - 1U] = '\0';
+    status.radio_model[sizeof(status.radio_model) - 1U] = '\0';
+    status.detection_confidence[sizeof(status.detection_confidence) - 1U] = '\0';
+    status.usb_status[sizeof(status.usb_status) - 1U] = '\0';
+    status.serial_settings[sizeof(status.serial_settings) - 1U] = '\0';
+    status.diagnostics[sizeof(status.diagnostics) - 1U] = '\0';
+    status.capabilities[sizeof(status.capabilities) - 1U] = '\0';
+
+    char value[192];
+    const management_characteristic_t characteristic =
+        *(const management_characteristic_t *)argument;
+    switch (characteristic) {
+    case MANAGEMENT_DEVICE_INFO:
+        (void)snprintf(value, sizeof(value), "firmware=%s;hardware=%s",
+                       status.firmware_version, status.hardware_version);
+        break;
+    case MANAGEMENT_RADIO_IDENTITY:
+        (void)snprintf(value, sizeof(value), "profile=%s;model=%s;confidence=%s",
+                       status.radio_profile, status.radio_model,
+                       status.detection_confidence);
+        break;
+    case MANAGEMENT_USB_STATUS:
+        (void)snprintf(value, sizeof(value), "%s", status.usb_status);
+        break;
+    case MANAGEMENT_SERIAL_SETTINGS:
+        (void)snprintf(value, sizeof(value), "%s", status.serial_settings);
+        break;
+    case MANAGEMENT_DIAGNOSTICS:
+        (void)snprintf(value, sizeof(value), "%s", status.diagnostics);
+        break;
+    case MANAGEMENT_CAPABILITIES:
+        (void)snprintf(value, sizeof(value), "%s", status.capabilities);
+        break;
+    default:
+        return BLE_ATT_ERR_INVALID_HANDLE;
+    }
+    const size_t length = strnlen(value, sizeof(value));
+    /* NimBLE calls this handler again with a non-zero offset for ATT long reads. */
+    if ((size_t)context->offset > length) {
+        return BLE_ATT_ERR_INVALID_OFFSET;
+    }
+    const size_t remaining = length - (size_t)context->offset;
+    return os_mbuf_append(context->om, value + context->offset, remaining) == 0
+               ? 0
+               : BLE_ATT_ERR_INSUFFICIENT_RES;
+}
+
+static const struct ble_gatt_chr_def management_characteristics[] = {
+    {.uuid = &management_device_info_uuid.u, .access_cb = access_management_characteristic,
+     .arg = &management_device_info_id, .flags = BLE_GATT_CHR_F_READ},
+    {.uuid = &management_radio_identity_uuid.u, .access_cb = access_management_characteristic,
+     .arg = &management_radio_identity_id, .flags = BLE_GATT_CHR_F_READ},
+    {.uuid = &management_usb_status_uuid.u, .access_cb = access_management_characteristic,
+     .arg = &management_usb_status_id, .flags = BLE_GATT_CHR_F_READ},
+    {.uuid = &management_serial_settings_uuid.u, .access_cb = access_management_characteristic,
+     .arg = &management_serial_settings_id, .flags = BLE_GATT_CHR_F_READ},
+    {.uuid = &management_diagnostics_uuid.u, .access_cb = access_management_characteristic,
+     .arg = &management_diagnostics_id, .flags = BLE_GATT_CHR_F_READ},
+    {.uuid = &management_capabilities_uuid.u, .access_cb = access_management_characteristic,
+     .arg = &management_capabilities_id, .flags = BLE_GATT_CHR_F_READ},
+    {0},
+};
+
 static const struct ble_gatt_chr_def characteristics[] = {
     {.uuid = &rx_uuid.u, .access_cb = access_characteristic,
      .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP},
@@ -65,6 +189,8 @@ static const struct ble_gatt_chr_def characteristics[] = {
 };
 static const struct ble_gatt_svc_def services[] = {
     {.type = BLE_GATT_SVC_TYPE_PRIMARY, .uuid = &service_uuid.u, .characteristics = characteristics},
+    {.type = BLE_GATT_SVC_TYPE_PRIMARY, .uuid = &management_service_uuid.u,
+     .characteristics = management_characteristics},
     {0},
 };
 
@@ -172,6 +298,17 @@ esp_err_t opencat_ble_nus_start(void)
     stack_initialized = true;
     service_enabled = true;
     nimble_port_freertos_init(host_task);
+    return ESP_OK;
+}
+
+esp_err_t opencat_ble_management_set_status_provider(
+    opencat_ble_management_status_provider_t provider, void *context)
+{
+    if (stack_initialized) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    management_status_provider = provider;
+    management_status_context = context;
     return ESP_OK;
 }
 
