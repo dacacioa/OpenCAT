@@ -54,6 +54,7 @@
 3. Icom CI-V and CP210x support.
    - [x] Add a host simulator for read-only CI-V frequency and mode queries with configurable addresses.
    - [x] Test packed BCD frequency bytes, binary framing, fragmentation, and address filtering.
+   - [x] Add a portable read-only IC-7300 CI-V rigctld backend with exact address/frame/BCD validation and binary router transactions.
    - [ ] Implement CI-V firmware profile and CP210x transport.
    - [ ] Validate with IC-7300 hardware.
 4. Additional profiles, detection, and USB serial drivers.
