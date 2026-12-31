@@ -31,9 +31,9 @@ Last updated: 2026-12-31
 ## Build and tests
 
 - Firmware build: GitHub CI passed both passive diagnostics and bridge configurations on commit `7fc6915` (run 52971903297). The current CI run checks FTDI and active raw TCP bridge routing.
-- Unit tests: 29 Python-discovered host tests pass locally, including Wi-Fi mode/password policy, QMX rigctld parsing/formatting, and rigctld listener error recovery. CI host validation passed through the Wi-Fi policy commit; the latest rigctld backend change is pending CI. The tests include portable C descriptor/string-parser, synchronized CAT-router ownership/ordering, configuration-validation, BLE notification chunking, radio detection, Wi-Fi policy, and QMX rigctld backend tests; configuration API source-contract checks; QMX and Icom simulators; and rigctld command/TCP fixtures. Portable configuration, USB parser, and QMX rigctld C tests passed AddressSanitizer and UndefinedBehaviorSanitizer locally.
+- Unit tests: 30 Python-discovered host tests pass locally, including Wi-Fi mode/password policy, QMX rigctld parsing/formatting, USB serial VID/PID matching, and rigctld listener error recovery. CI host validation passed through the Wi-Fi policy commit; QMX rigctld passed host validation in the current CI run, while CH34x support is pending. The tests include portable C descriptor/string-parser, synchronized CAT-router ownership/ordering, configuration-validation, BLE notification chunking, radio detection, Wi-Fi policy, QMX rigctld, and USB serial ID tests; configuration API source-contract checks; QMX and Icom simulators; and rigctld command/TCP fixtures. Portable configuration, USB parser, and QMX rigctld C tests passed AddressSanitizer and UndefinedBehaviorSanitizer locally.
 - Site/manifest validation: passes locally against the current development manifest.
-- ESP-IDF TCP, BLE, USB adapter, configuration, and bridge components compiled in both configurations in CI runs 52972650652 and 52972888797, including FTDI and active raw TCP bridge routing. The Wi-Fi component build is pending in run 52973459284; QMX rigctld backend and CH34x support are pending a later run.
+- ESP-IDF TCP, BLE, USB adapter, configuration, and bridge components compiled in both configurations in CI runs 52972650652 and 52972888797, including FTDI and active raw TCP bridge routing. Wi-Fi compiled in run 52973459284. The QMX rigctld backend is in run 52974085792; CH34x support is pending.
 - Site/manifest validation: passed against manifest generated from the actual ESP-IDF `flasher_args.json`; component offsets were read from build metadata and all three image SHA-256 values were checked.
 - Hardware tests: not run; Freenove N8R8 is unavailable.
 - GitHub Actions CI and Pages deployment passed for commit `a357842`.
@@ -51,7 +51,7 @@ Last updated: 2026-12-31
 - Radio profiles and evidence scoring are host-tested and now run during passive diagnostic enumeration using manufacturer/product strings. They are not yet used to configure bridge startup.
 - The diagnostic app does not start network services. The bridge app starts only raw CAT TCP on loopback; rigctld and the configuration HTTP server remain inactive. The QMX rigctld backend needs a serialized radio transaction callback. Wi-Fi provisioning and applying saved web configuration to the runtime are incomplete. QMX and Icom simulators do not validate physical radio behavior.
 - Installer publishes only a development diagnostic image generated from actual `flasher_args.json` data. It is not hardware tested and must not be used with a radio before electrical validation.
-- All compatibility and hardware status remains planned/unverified.
+- No radio has hardware-tested or fully validated status. QMX and CI-V simulator results remain software-only evidence.
 
 ## Decisions
 
