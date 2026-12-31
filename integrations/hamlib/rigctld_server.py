@@ -96,4 +96,10 @@ class RigctldTcpServer:
                     except UnicodeDecodeError:
                         client.sendall(b"RPRT -1\n")
                         return
-                    client.sendall(self.handler.handle_line(command).encode("ascii"))
+                    try:
+                        response = self.handler.handle_line(command).encode("ascii")
+                    except Exception:
+                        # A radio/backend failure is a command failure, not a
+                        # reason to terminate the TCP listener task.
+                        response = b"RPRT -1\n"
+                    client.sendall(response)
