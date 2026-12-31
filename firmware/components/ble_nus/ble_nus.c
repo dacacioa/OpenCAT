@@ -107,6 +107,9 @@ static int gap_event(struct ble_gap_event *event, void *argument)
     case BLE_GAP_EVENT_DISCONNECT:
         connection_handle = BLE_HS_CONN_HANDLE_NONE;
         notifications_enabled = false;
+        if (rx_stream != NULL) {
+            xStreamBufferReset(rx_stream);
+        }
         ESP_LOGI(TAG, "NUS client disconnected");
         if (service_enabled) advertise();
         return 0;
