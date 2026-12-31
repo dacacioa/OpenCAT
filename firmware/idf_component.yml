@@ -2,4 +2,3 @@ dependencies:
   idf: "==5.5.2"
   espressif/usb_host_cdc_acm: "==2.5.0"
   espressif/usb_host_cp210x_vcp: "==2.2.0"
-  espressif/mdns: "==1.15.1"
