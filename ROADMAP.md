@@ -38,6 +38,10 @@
    - [ ] Validate QMX USB identity, serial settings, and read-only responses with hardware.
 2. BLE Nordic UART Service bridge and HaLo compatibility validation.
 3. Icom CI-V and CP210x support.
+   - [x] Add a host simulator for read-only CI-V frequency and mode queries with configurable addresses.
+   - [x] Test packed BCD frequency bytes, binary framing, fragmentation, and address filtering.
+   - [ ] Implement CI-V firmware profile and CP210x transport.
+   - [ ] Validate with IC-7300 hardware.
 4. Additional profiles, detection, and USB serial drivers.
 5. Wi-Fi, raw CAT TCP, and local configuration.
 6. A documented rigctld-compatible subset.
