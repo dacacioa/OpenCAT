@@ -15,4 +15,4 @@ OpenCAT-authored files use Apache-2.0. This permissive license includes an expre
 | ESP Web Tools | Pin exact web component version before first deployment | Review upstream package license and transitive dependencies. |
 | Python host tooling | Standard library only initially | No runtime third-party packages planned. |
 
-The passive diagnostic image currently uses the ESP-IDF USB Host API. CDC-ACM and CP210x managed components are pinned for upcoming radio transport work; they are not yet integrated into the diagnostic application. Reassess USB Host API migration before ESP-IDF 6.x, where the host stack is distributed separately.
+The passive diagnostic image currently uses the ESP-IDF USB Host API. CDC-ACM and CP210x managed components are pinned in the `usb_serial` component manifest so ESP-IDF's component manager resolves them when that component is in the build graph. Reassess USB Host API migration before ESP-IDF 6.x, where the host stack is distributed separately.
