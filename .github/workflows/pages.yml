@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "firmware/**"
       - "web/**"
       - "scripts/validate_site.py"
       - ".github/workflows/pages.yml"

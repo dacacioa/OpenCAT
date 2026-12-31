@@ -10,6 +10,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "usb/usb_host.h"
+#include "usb_descriptor_parser.h"
 
 static const char *TAG = "opencat_usb_diag";
 static QueueHandle_t event_queue;
@@ -20,6 +21,25 @@ typedef struct {
     usb_device_handle_t device;
 } host_event_t;
 static usb_device_handle_t open_device;
+
+static void log_descriptor_event(const opencat_usb_descriptor_event_t *event, void *context)
+{
+    (void)context;
+    if (event->kind == OPENCAT_USB_DESCRIPTOR_INTERFACE) {
+        ESP_LOGI(TAG, "Interface=%u alt=%u class=0x%02x subclass=0x%02x protocol=0x%02x",
+                 event->interface_number, event->alternate_setting, event->interface_class,
+                 event->interface_subclass, event->interface_protocol);
+        if (event->interface_class == 0x02U) {
+            ESP_LOGI(TAG, "CDC communication interface detected");
+        } else if (event->interface_class == 0x0AU) {
+            ESP_LOGI(TAG, "CDC data interface detected");
+        }
+    } else if (event->kind == OPENCAT_USB_DESCRIPTOR_ENDPOINT) {
+        ESP_LOGI(TAG, "Endpoint=0x%02x attributes=0x%02x max_packet=%u interval=%u",
+                 event->endpoint_address, event->endpoint_attributes,
+                 event->endpoint_max_packet_size, event->endpoint_interval);
+    }
+}
 
 static void host_library_task(void *argument)
 {
@@ -79,27 +99,16 @@ static void report_device(usb_host_client_handle_t client, uint8_t address)
     const usb_config_desc_t *configuration = NULL;
     err = usb_host_get_active_config_descriptor(device, &configuration);
     if (err == ESP_OK && configuration != NULL) {
-        const uint8_t *cursor = (const uint8_t *)configuration;
-        const uint8_t *end = cursor + configuration->wTotalLength;
-        while (cursor + 2 <= end && cursor[0] >= 2 && cursor + cursor[0] <= end) {
-            if (cursor[1] == USB_B_DESCRIPTOR_TYPE_INTERFACE && cursor[0] >= sizeof(usb_intf_desc_t)) {
-                const usb_intf_desc_t *interface = (const usb_intf_desc_t *)cursor;
-                ESP_LOGI(TAG, "Interface=%u alt=%u class=0x%02x subclass=0x%02x protocol=0x%02x endpoints=%u",
-                         interface->bInterfaceNumber, interface->bAlternateSetting, interface->bInterfaceClass,
-                         interface->bInterfaceSubClass, interface->bInterfaceProtocol, interface->bNumEndpoints);
-                if (interface->bInterfaceClass == USB_CLASS_COMM) {
-                    ESP_LOGI(TAG, "CDC communication interface detected");
-                }
-                if (interface->bInterfaceClass == USB_CLASS_CDC_DATA) {
-                    ESP_LOGI(TAG, "CDC data interface detected");
-                }
-            } else if (cursor[1] == USB_B_DESCRIPTOR_TYPE_ENDPOINT && cursor[0] >= sizeof(usb_ep_desc_t)) {
-                const usb_ep_desc_t *endpoint = (const usb_ep_desc_t *)cursor;
-                ESP_LOGI(TAG, "Endpoint=0x%02x attributes=0x%02x max_packet=%u interval=%u",
-                         endpoint->bEndpointAddress, endpoint->bmAttributes,
-                         endpoint->wMaxPacketSize, endpoint->bInterval);
-            }
-            cursor += cursor[0];
+        opencat_usb_descriptor_summary_t summary;
+        const opencat_usb_parse_result_t parse_result = opencat_usb_parse_configuration(
+            (const uint8_t *)configuration, configuration->wTotalLength,
+            &summary, log_descriptor_event, NULL);
+        if (parse_result != OPENCAT_USB_PARSE_OK) {
+            ESP_LOGE(TAG, "Malformed USB configuration descriptor (result=%d)", parse_result);
+        } else {
+            ESP_LOGI(TAG, "Descriptor summary: interfaces=%u endpoints=%u CDC-comm=%u CDC-data=%u",
+                     summary.interface_count, summary.endpoint_count,
+                     summary.cdc_communication_interface_count, summary.cdc_data_interface_count);
         }
     } else {
         ESP_LOGW(TAG, "Could not read active configuration descriptor: %s", esp_err_to_name(err));

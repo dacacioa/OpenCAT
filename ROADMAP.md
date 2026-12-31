@@ -13,9 +13,11 @@
 - [x] Implement passive USB Host connection/disconnection reporting and descriptor inspection.
 - [x] Compile locally with pinned ESP-IDF v5.5.2 for ESP32-S3.
 - [x] Confirm the same build passes in GitHub Actions.
-- [ ] Verify device strings, CDC interfaces, and endpoints in CI/hardware where feasible.
+- [x] Extract portable configuration descriptor parsing and CDC class classification.
+- [x] Add host fixtures for valid CDC/composite descriptors and malformed descriptor boundaries.
+- [ ] Retrieve and verify manufacturer/product string contents with real USB peripherals.
 - [ ] Validate VBUS circuitry and enumeration using test peripherals.
-- [ ] Publish downloadable diagnostic firmware only after a real build succeeds.
+- [x] Publish downloadable development diagnostic firmware after a successful build.
 
 ## Phase 2 — Public firmware installer
 
@@ -40,5 +42,4 @@
 
 - The Freenove FNK0085 N8R8 is not available for physical validation.
 - USB VBUS circuitry and protection behavior are not verified.
-- This workstation did not have ESP-IDF installed at the start of the milestone; the first successful build remains pending until the pinned toolchain is installed and exercised.
-- GitHub Pages deployment remains pending until an actual build artifact and manifest exist.
+- Hardware USB enumeration, string descriptors, hotplug behavior, and board power remain unverified.

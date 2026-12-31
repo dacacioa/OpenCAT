@@ -64,6 +64,6 @@ Read `docs/hardware/electrical-safety.md` before changing USB Host power, pin, o
 - Do not modify or submit changes to third-party repositories without authorization.
 - Update `ROADMAP.md` and `docs/DEVELOPMENT_STATUS.md` at milestone boundaries.
 
-## Next milestone
+## Current milestone boundary
 
-Complete Phase 0 and the host-verifiable parts of Phase 1/2. Confirm a reproducible ESP-IDF build, passive USB descriptor inspection, manifest validation, and Pages deployment. Stop and document the exact hardware validation steps when physical testing becomes necessary.
+Keep improving passive USB descriptor parsing and host fixtures without claiming device enumeration, string retrieval, VBUS behavior, or radio compatibility. The Freenove board is unavailable; stop before hardware-specific changes and leave the exact validation procedure in `docs/hardware/electrical-safety.md`.

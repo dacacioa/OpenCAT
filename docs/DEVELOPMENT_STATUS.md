@@ -6,7 +6,8 @@ Last updated: 2026-12-31
 
 - Public repository initialized for OpenCAT development.
 - ESP-IDF 5.5.2 baseline and ESP32-S3 firmware project skeleton.
-- Passive USB Host diagnostic application scaffold. It queues host events, reports device VID/PID and interface/endpoint descriptors, and does not issue CAT payloads or manipulate radio control signals.
+- Passive USB Host diagnostic application. It queues host events, reports device VID/PID and interface/endpoint descriptors, and does not issue CAT payloads or manipulate radio control signals.
+- Portable C configuration-descriptor parser reports interfaces, endpoints, and CDC communication/data class indicators. It rejects truncated and malformed descriptor streams.
 - Static GitHub Pages installer with ESP Web Tools, development-channel selection, and explicit unavailable-image state.
 - Host-side manifest validation and SHA-256 verification in `scripts/validate_site.py`.
 - Public installer: https://dacacioa.github.io/OpenCAT/
@@ -15,16 +16,17 @@ Last updated: 2026-12-31
 
 ## Build and tests
 
-- Firmware build: passed locally with ESP-IDF v5.5.2, target `esp32s3`; application size 0x3A200 bytes, with 0xC5E00 bytes free in the 1 MiB app partition.
-- Unit tests: 1 host-side site/manifest test passed.
+- Firmware build: passed locally with ESP-IDF v5.5.2, target `esp32s3`; application size 0x3B9D0 bytes, with 0xC4630 bytes free in the 1 MiB app partition.
+- Unit tests: 2 Python-discovered host tests passed. The USB parser test compiles and runs the portable C parser using the host C compiler.
 - Site/manifest validation: passed against manifest generated from the actual ESP-IDF `flasher_args.json`; component offsets were read from build metadata and all three image SHA-256 values were checked.
 - Hardware tests: not run; Freenove N8R8 is unavailable.
-- GitHub Actions CI and Pages workflows: passed on the initial push. Public HTML, manifest, application binary, and SHA-256 sidecar returned HTTP 200; all three remote firmware-part checksums matched.
-- Published channel: `0.1.0-dev.1` development diagnostic only. No stable release exists. Local generated build output remains ignored and is not committed.
+- GitHub Actions CI and Pages workflows passed for the initial milestone. The current parser change is pending the next CI and Pages run. Public HTML, prior manifest, application binary, and SHA-256 sidecar returned HTTP 200; all three remote firmware-part checksums matched.
+- Published channel: `0.1.0-dev.1` development diagnostic only; it predates the portable parser update. No stable release exists. Local generated build output remains ignored and is not committed.
 
 ## Limitations and known issues
 
 - USB string descriptors are not yet fetched. The current diagnostic code reports string descriptor indices only.
+- Host fixtures validate descriptor parsing but cannot validate USB Host enumeration or disconnect callbacks on the ESP32-S3.
 - USB host peripheral pin routing and VBUS source/control are not configured per-board. Electrical design is unverified.
 - Driver detection currently identifies CDC communication/data interface classes only; no CP210x, FTDI, or CH34x driver is implemented.
 - No CAT, BLE, TCP, radio profile, or web configuration service is implemented.
@@ -39,4 +41,4 @@ Last updated: 2026-12-31
 
 ## Recommended next task
 
-When the Freenove board arrives, complete electrical inspection and passive enumeration with inexpensive USB devices. Preserve the stop point at the documented electrical validation procedure before connecting a radio.
+After CI and Pages rebuild the current parser revision, verify that the development manifest and binary match the latest commit. When the Freenove board arrives, complete electrical inspection and passive enumeration with inexpensive USB devices before connecting a radio.
