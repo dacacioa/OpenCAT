@@ -31,6 +31,10 @@
 ## Later phases
 
 1. QMX CDC-ACM CAT and simulator.
+   - [x] Add a host simulator for the documented read-only `FA;`, `MD;`, and `IF;` query subset.
+   - [x] Test fragmented/coalesced CAT byte streams and malformed or unsupported commands.
+   - [ ] Implement and compile the ESP-IDF CDC-ACM CAT adapter.
+   - [ ] Validate QMX USB identity, serial settings, and read-only responses with hardware.
 2. BLE Nordic UART Service bridge and HaLo compatibility validation.
 3. Icom CI-V and CP210x support.
 4. Additional profiles, detection, and USB serial drivers.
@@ -43,3 +47,5 @@
 - The Freenove FNK0085 N8R8 is not available for physical validation.
 - USB VBUS circuitry and protection behavior are not verified.
 - Hardware USB enumeration, string descriptors, hotplug behavior, and board power remain unverified.
+
+The QMX read-only CAT simulator is host-tested. It does not change the radio compatibility status to hardware tested.

@@ -4,7 +4,7 @@ No radio has been hardware tested by OpenCAT yet. Compatibility categories: **Pl
 
 | Manufacturer | Model | USB interface / driver | CAT protocol | Adapter | Auto-detection | Status | Known limitations |
 |---|---|---|---|---|---|---|---|
-| QRP Labs | QMX | USB CDC-ACM planned | Kenwood-compatible ASCII CAT | None expected | Product string plus interfaces; safe CAT query only after validation | Planned | CAT ID may report TS-480 compatibility; do not use that response as model identity. |
+| QRP Labs | QMX | USB CDC-ACM planned | Kenwood-compatible ASCII CAT | None expected | Product string plus interfaces; safe CAT query only after validation | Simulator tested (read-only query subset) | Simulator covers `FA;`, `MD;`, and `IF;` only; no CDC or radio hardware validation. CAT ID may report TS-480 compatibility; do not use that response as model identity. |
 | Icom | IC-7300 | USB serial; CP210x support planned | Binary CI-V | None expected | USB identity and configured CI-V address | Planned | Default CI-V address 0x94; baud rate must be configured/verified. |
 | QRP Labs | QMX+ | To verify | To verify | To verify | To design | Planned | No documentation reviewed for implementation yet. |
 | QRP Labs | QDX | To verify | To verify | To verify | To design | Planned | No documentation reviewed for implementation yet. |
@@ -29,3 +29,6 @@ No radio has been hardware tested by OpenCAT yet. Compatibility categories: **Pl
 ## Recording a validation result
 
 Record radio and firmware revision, board revision, cable/adapter, USB VID/PID and strings, serial settings, CAT transcript or simulator fixture, test date, firmware commit, exercised read/write operations, and any safety constraints. Do not log secrets or station-specific personal data. A simulator result is not a hardware result.
+
+See [QMX CAT simulator scope and run instructions](QMX_SIMULATOR.md) for the
+host-tested query subset and its limits.

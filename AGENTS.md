@@ -66,4 +66,4 @@ Read `docs/hardware/electrical-safety.md` before changing USB Host power, pin, o
 
 ## Current milestone boundary
 
-Keep improving passive USB descriptor parsing and host fixtures without claiming device enumeration, string retrieval, VBUS behavior, or radio compatibility. The Freenove board is unavailable; stop before hardware-specific changes and leave the exact validation procedure in `docs/hardware/electrical-safety.md`.
+Host-portable CAT simulators, protocol fixtures, and testable transport logic may be developed without the Freenove board. Clearly mark simulator-only results and do not claim USB enumeration, serial-driver operation, VBUS behavior, radio compatibility, or physical validation. Board-specific electrical changes and hardware tests remain blocked until the board is available; follow `docs/hardware/electrical-safety.md` before connecting a radio.

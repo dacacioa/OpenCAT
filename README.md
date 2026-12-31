@@ -2,7 +2,7 @@
 
 OpenCAT is an open-source wireless CAT bridge for amateur radio transceivers. The project is designed around one ESP-IDF firmware architecture, a USB Host radio connection, and independent BLE and Wi-Fi transports.
 
-The first development milestone is a passive USB Host diagnostic image for the Freenove ESP32-S3-WROOM FNK0085 N8R8. It reports USB device and interface descriptors without sending CAT data or changing radio control lines. The firmware and the board's USB VBUS circuit have not been physically validated. Do not connect a radio until the electrical checks in [the hardware safety guide](docs/hardware/electrical-safety.md) are complete.
+The project has a passive USB Host diagnostic image for the Freenove ESP32-S3-WROOM FNK0085 N8R8 and a host-side QMX CAT simulator for read-only `FA;`, `MD;`, and `IF;` queries. The simulator does not validate USB CDC-ACM or physical radio communication. The firmware and the board's USB VBUS circuit have not been physically validated. Do not connect a radio until the electrical checks in [the hardware safety guide](docs/hardware/electrical-safety.md) are complete.
 
 ## Project status
 
@@ -26,6 +26,8 @@ python3 scripts/validate_site.py
 ```
 
 For complete setup and future-agent instructions, read [the development environment guide](docs/DEVELOPMENT_ENVIRONMENT.md) and [AGENTS.md](AGENTS.md). For board safety, read the hardware guide before connecting USB peripherals.
+
+The [QMX simulator guide](docs/radios/QMX_SIMULATOR.md) describes the tested CAT subset and limitations.
 
 ## Initial connection model
 
