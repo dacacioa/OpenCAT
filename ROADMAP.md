@@ -64,7 +64,7 @@
    - [x] Wire passive USB manufacturer/product string evidence into conservative profile candidate reporting; do not identify a radio from a shared serial chipset.
    - [x] Pin and integrate FT232/FT231 through Espressif's Apache-2.0 USB Host VCP component.
    - [x] Review Espressif CH34x VCP v2.2.1 Apache-2.0 terms and integrate CH340/CH341 support with strict VID/PID matching.
-   - [ ] Compile the CH34x dependency and adapter in the diagnostic/bridge CI matrix.
+   - [x] Compile the CH34x dependency and adapter in the diagnostic/bridge CI matrix.
    - [ ] Verify FTDI and CH34x operation with physical adapters before marking either hardware-tested.
 5. Wi-Fi, raw CAT TCP, and local configuration.
    - [x] Add ESP-IDF raw CAT and read-only rigctld TCP service components with loopback-only defaults.
