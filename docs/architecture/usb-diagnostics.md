@@ -4,6 +4,8 @@ The initial diagnostic image is deliberately passive. It initializes the ESP-IDF
 
 Configuration parsing lives in `firmware/components/usb_descriptor_parser`, a C component with no ESP-IDF dependency. It validates descriptor lengths and bounds, reports interface and endpoint fields, and counts CDC communication/data interface classes. These class counts are descriptor hints only; they do not prove a USB serial chipset or supported host driver. Host fixtures test CDC, composite, unknown, truncated, and malformed descriptor streams.
 
-The current scaffold reports manufacturer/product/serial string descriptor indices but does not request string contents. It does not yet identify CP210x, FTDI, or CH34x devices, handle hub/composite edge cases beyond descriptor iteration, or select a board VBUS GPIO. Those are explicit follow-up tasks.
+The diagnostic fetches manufacturer and product string descriptors when the host library provides them, converts them with a bounded UTF-16LE parser, and passes the strings to conservative passive radio matching. Logs report whether strings were available and any candidate profile, but never print raw strings. The serial-number string is not read. QMX product-name matching is a candidate only; it has not been checked against physical devices. A shared serial chipset is not treated as a radio model.
+
+The diagnostic tracks one USB device at a time. Descriptor iteration reports interfaces and endpoints, while CDC interface classes are only hints and do not establish that a working CDC-ACM driver can claim the device. CP210x serial transport is available in the separate bridge build; FTDI and CH34x transport drivers are not implemented. Board-specific VBUS control and hub support remain unverified.
 
 The board's USB VBUS path must be inspected and measured before using a radio. Host controller initialization is not evidence that the connector supplies safe VBUS.

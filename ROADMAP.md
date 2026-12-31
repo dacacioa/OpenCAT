@@ -57,7 +57,7 @@
    - [ ] Validate with IC-7300 hardware.
 4. Additional profiles, detection, and USB serial drivers.
    - [x] Add a portable profile registry and conservative passive evidence matcher for QMX and IC-7300 profile metadata.
-   - [ ] Wire USB identity/string evidence into profile selection; do not identify a radio from a shared serial chipset.
+   - [x] Wire passive USB manufacturer/product string evidence into conservative profile candidate reporting; do not identify a radio from a shared serial chipset.
    - [ ] Add FTDI and CH34x driver support after dependency/API and license review.
 5. Wi-Fi, raw CAT TCP, and local configuration.
    - [x] Add ESP-IDF raw CAT and read-only rigctld TCP service components with loopback-only defaults.

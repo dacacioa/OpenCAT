@@ -4,14 +4,14 @@
 
 The portable detection component currently recognizes the QMX from a product string containing `QMX`. A QRP Labs manufacturer string alone is not enough to identify a model, and a Kenwood-compatible CAT identifier is deliberately not treated as a model identity. The component includes an IC-7300 profile entry, but does not auto-identify that radio from a CP210x VID/PID because that identifies the USB bridge chipset, not the radio. Detection does not send probes.
 
-These profile rules are host-tested and are wired into passive manufacturer/product string matching. Raw identity strings are not logged. The rules are not yet used to configure the active bridge, and no radio has been hardware validated.
+These profile rules are host-tested and are wired into passive manufacturer/product string matching in the USB diagnostic. Raw identity strings are not logged. A match is diagnostic evidence only and does not configure the active bridge. No radio has been hardware validated.
 
 No radio has been hardware validated by OpenCAT. The website lists every candidate as **Not hardware validated**. Compatibility categories describe software evidence only: **Planned**, **Theoretical compatibility**, or **Simulator tested**. **Hardware tested** and **Fully validated** require documented tests on physical hardware. Do not promote a radio based on USB chipset or CAT identification response alone.
 
 | Manufacturer | Model | USB interface / driver | CAT protocol | Adapter | Auto-detection | Status | Known limitations |
 |---|---|---|---|---|---|---|---|
-| QRP Labs | QMX | USB CDC-ACM planned | Kenwood-compatible ASCII CAT | None expected | Product string plus interfaces; safe CAT query only after validation | Simulator tested (read-only query subset) | Simulator covers `FA;`, `MD;`, and `IF;` only; no CDC or radio hardware validation. CAT ID may report TS-480 compatibility; do not use that response as model identity. |
-| Icom | IC-7300 | USB serial; CP210x support planned | Binary CI-V | None expected | USB identity and configured CI-V address | Planned | Default CI-V address 0x94; baud rate must be configured/verified. |
+| QRP Labs | QMX | USB CDC-ACM transport implemented | Kenwood-compatible ASCII CAT | None expected | Product string candidate plus descriptor evidence; no active probe | Simulator tested (read-only query subset) | Simulator covers `FA;`, `MD;`, and `IF;` only; CDC transport and radio hardware are unvalidated. CAT ID may report TS-480 compatibility; do not use that response as model identity. |
+| Icom | IC-7300 | CP210x VCP transport implemented | Binary CI-V | None expected | Manual profile required; CP210x VID/PID identifies only the USB bridge | Simulator tested (read-only CI-V subset) | Default CI-V address 0x94; baud rate and adapter/radio behavior must be verified. No automatic radio-model identification. |
 | QRP Labs | QMX+ | To verify | To verify | To verify | To design | Planned | No documentation reviewed for implementation yet. |
 | QRP Labs | QDX | To verify | To verify | To verify | To design | Planned | No documentation reviewed for implementation yet. |
 | Icom | IC-705 | To verify | CI-V expected | To verify | To design | Planned | Verify USB interface and serial parameters. |
