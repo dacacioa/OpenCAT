@@ -1,6 +1,7 @@
 #include "opencat_ble_nus.h"
 
 #include <string.h>
+#include <stdbool.h>
 
 #include "ble_nus_chunks.h"
 #include "esp_log.h"
@@ -25,8 +26,8 @@ static const ble_uuid128_t tx_uuid = BLE_UUID128_INIT(
 
 static StreamBufferHandle_t rx_stream;
 static uint16_t tx_value_handle;
-static uint16_t connection_handle = BLE_HS_CONN_HANDLE_NONE;
-static bool notifications_enabled;
+static volatile uint16_t connection_handle = BLE_HS_CONN_HANDLE_NONE;
+static volatile bool notifications_enabled;
 static bool service_enabled;
 static bool stack_initialized;
 static uint8_t own_address_type;
@@ -200,6 +201,15 @@ esp_err_t opencat_ble_nus_read(uint8_t *destination, size_t capacity,
 
 esp_err_t opencat_ble_nus_notify(const uint8_t *data, size_t length)
 {
+    size_t sent = 0;
+    esp_err_t error = opencat_ble_nus_notify_some(data, length, &sent);
+    return error == ESP_OK && sent == length ? ESP_OK : error == ESP_OK ? ESP_FAIL : error;
+}
+
+esp_err_t opencat_ble_nus_notify_some(const uint8_t *data, size_t length, size_t *bytes_sent)
+{
+    if (bytes_sent == NULL) return ESP_ERR_INVALID_ARG;
+    *bytes_sent = 0;
     if ((data == NULL && length != 0U) || connection_handle == BLE_HS_CONN_HANDLE_NONE || !notifications_enabled) {
         return ESP_ERR_INVALID_STATE;
     }
@@ -210,9 +220,18 @@ esp_err_t opencat_ble_nus_notify(const uint8_t *data, size_t length)
         struct os_mbuf *packet = ble_hs_mbuf_from_flat(data, chunk);
         if (packet == NULL) return ESP_ERR_NO_MEM;
         const int result = ble_gatts_notify_custom(connection_handle, tx_value_handle, packet);
-        if (result != 0) return ESP_FAIL;
+        if (result != 0) {
+            os_mbuf_free_chain(packet);
+            return ESP_FAIL;
+        }
         data += chunk;
         length -= chunk;
+        *bytes_sent += chunk;
     }
     return ESP_OK;
+}
+
+bool opencat_ble_nus_is_connected(void)
+{
+    return connection_handle != BLE_HS_CONN_HANDLE_NONE;
 }

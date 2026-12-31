@@ -43,7 +43,8 @@
    - [x] Add an explicit Kconfig application choice while preserving passive diagnostics as the default.
    - [x] Add a manually configured NUS-to-USB-serial byte pump with radio I/O disabled by default.
    - [x] Add a separate CI build configuration that compiles the bridge radio path without flashing hardware.
-   - [ ] Connect NUS and USB serial through CAT router ownership and the running TCP service.
+   - [x] Route bridge bytes through the single-owner CAT router; claim on BLE connect and release/clear queues on disconnect.
+   - [ ] Connect the CAT router and TCP service to transport ownership/lifecycle callbacks.
    - [ ] Review pairing/encryption policy and validate HaLo on hardware.
    - [ ] Validate NUS interoperability with HaLo on hardware.
 3. Icom CI-V and CP210x support.

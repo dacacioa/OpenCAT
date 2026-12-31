@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 #include "esp_err.h"
 
@@ -19,3 +20,8 @@ esp_err_t opencat_ble_nus_read(uint8_t *destination, size_t capacity,
 
 /* Send an ordered byte stream as MTU-aware notifications; failure leaves the unsent suffix to caller. */
 esp_err_t opencat_ble_nus_notify(const uint8_t *data, size_t length);
+/* Sends as much as NimBLE accepts and reports the exact accepted prefix. */
+esp_err_t opencat_ble_nus_notify_some(const uint8_t *data, size_t length, size_t *bytes_sent);
+
+/* True while a NUS central is connected; notification subscription is separate. */
+bool opencat_ble_nus_is_connected(void);
