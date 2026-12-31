@@ -35,7 +35,7 @@
    - [x] Add a host simulator for the documented read-only `FA;`, `MD;`, and `IF;` query subset.
    - [x] Test fragmented/coalesced CAT byte streams and malformed or unsupported commands.
    - [x] Add a portable single-owner CAT router with bounded byte queues and host tests.
-   - [x] Add optional router synchronization callbacks, a FreeRTOS portMUX in bridge mode, and a concurrent host ordering test.
+   - [x] Add optional router synchronization callbacks, a FreeRTOS portMUX in bridge mode, and concurrent host ownership/ordering tests.
    - [x] Pin Espressif CDC-ACM and CP210x host components for the upcoming adapter integration.
    - [x] Add an ESP-IDF serial adapter API with safe line-control defaults.
    - [x] Implement the ESP-IDF CDC-ACM and CP210x adapter; compile verified in the diagnostic/bridge CI matrix.

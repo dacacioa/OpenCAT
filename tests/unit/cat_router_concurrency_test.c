@@ -15,6 +15,14 @@ typedef struct {
     atomic_bool failed;
 } test_context_t;
 
+typedef struct {
+    opencat_cat_router_t *router;
+    opencat_cat_client_t client;
+    atomic_bool *start;
+    atomic_uint *successful_claims;
+    atomic_int *winner;
+} claim_context_t;
+
 static void lock_router(void *context)
 {
     assert(pthread_mutex_lock((pthread_mutex_t *)context) == 0);
@@ -57,6 +65,19 @@ static void *reader_task(void *argument)
     return NULL;
 }
 
+static void *claim_task(void *argument)
+{
+    claim_context_t *context = argument;
+    while (!atomic_load(context->start)) {
+        sched_yield();
+    }
+    if (opencat_cat_router_claim(context->router, context->client)) {
+        atomic_fetch_add(context->successful_claims, 1U);
+        atomic_store(context->winner, (int)context->client);
+    }
+    return NULL;
+}
+
 int main(void)
 {
     opencat_cat_router_t router;
@@ -65,6 +86,32 @@ int main(void)
     opencat_cat_router_init(&router);
     assert(!opencat_cat_router_set_synchronizer(&router, lock_router, NULL, &mutex));
     assert(opencat_cat_router_set_synchronizer(&router, lock_router, unlock_router, &mutex));
+
+    atomic_bool start_claims;
+    atomic_uint successful_claims;
+    atomic_int winning_client;
+    atomic_init(&start_claims, false);
+    atomic_init(&successful_claims, 0U);
+    atomic_init(&winning_client, (int)OPENCAT_CAT_CLIENT_NONE);
+    claim_context_t ble_claim = {
+        .router = &router,
+        .client = OPENCAT_CAT_CLIENT_BLE,
+        .start = &start_claims,
+        .successful_claims = &successful_claims,
+        .winner = &winning_client,
+    };
+    claim_context_t tcp_claim = ble_claim;
+    tcp_claim.client = OPENCAT_CAT_CLIENT_TCP;
+    pthread_t ble_claimer;
+    pthread_t tcp_claimer;
+    assert(pthread_create(&ble_claimer, NULL, claim_task, &ble_claim) == 0);
+    assert(pthread_create(&tcp_claimer, NULL, claim_task, &tcp_claim) == 0);
+    atomic_store(&start_claims, true);
+    assert(pthread_join(ble_claimer, NULL) == 0);
+    assert(pthread_join(tcp_claimer, NULL) == 0);
+    assert(atomic_load(&successful_claims) == 1U);
+    assert(opencat_cat_router_release(&router, (opencat_cat_client_t)atomic_load(&winning_client)));
+
     assert(opencat_cat_router_claim(&router, OPENCAT_CAT_CLIENT_BLE));
     assert(opencat_cat_router_owner(&router) == OPENCAT_CAT_CLIENT_BLE);
 
