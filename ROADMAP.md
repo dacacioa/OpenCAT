@@ -36,7 +36,7 @@
    - [x] Add a portable single-owner CAT router with bounded byte queues and host tests.
    - [x] Pin Espressif CDC-ACM and CP210x host components for the upcoming adapter integration.
    - [x] Add an ESP-IDF serial adapter API with safe line-control defaults.
-   - [x] Implement the ESP-IDF CDC-ACM and CP210x adapter; compile verification is in the current diagnostic/bridge CI runs.
+   - [x] Implement the ESP-IDF CDC-ACM and CP210x adapter; compile verified in the diagnostic/bridge CI matrix.
    - [ ] Validate QMX USB identity, serial settings, and read-only responses with hardware.
 2. BLE Nordic UART Service bridge and HaLo compatibility validation.
    - [x] Add an ESP-IDF NUS component with standard UUIDs, bounded RX, MTU-aware notifications, and start/stop lifecycle.

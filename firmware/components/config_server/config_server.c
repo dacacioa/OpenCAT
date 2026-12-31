@@ -120,6 +120,7 @@ static esp_err_t config_get(httpd_req_t *request)
         return ESP_ERR_NO_MEM;
     }
     httpd_resp_set_type(request, "application/json");
+    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
     error = httpd_resp_sendstr(request, body);
     cJSON_free(body);
     return error;
@@ -213,8 +214,9 @@ static esp_err_t page_get(httpd_req_t *request)
         "<label>rigctld TCP port<input id=\"rig\" type=\"number\" min=\"1\" max=\"65535\" value=\"4532\"></label>"
         "<label><input id=\"station\" type=\"checkbox\"> Enable Wi-Fi station mode</label>"
         "<label><input id=\"ap\" type=\"checkbox\"> Enable Wi-Fi access point mode</label>"
-        "<button>Save configuration</button></form><output id=\"result\"></output>"
+        "<button type=\"button\" id=\"load\">Load current configuration</button><button>Save configuration</button></form><output id=\"result\"></output>"
         "<script>const $=id=>document.getElementById(id);fetch('/api/status').then(r=>r.json()).then(s=>$('status').textContent=`${s.firmware} — USB: ${s.usb}; BLE: ${s.ble}; Radio: ${s.radio}`);"
+        "$('load').onclick=async()=>{const r=await fetch('/api/config',{headers:{'Authorization':'Bearer '+$('token').value}});if(!r.ok){$('result').textContent='Authorization failed.';return}const c=await r.json();$('ssid').value=c.wifiSsid;$('profile').value=c.radioProfile;$('baud').value=c.baudRate;$('tcp').value=c.tcpPort;$('rig').value=c.rigctldPort;$('station').checked=c.wifiStationEnabled;$('ap').checked=c.wifiAccessPointEnabled;$('result').textContent='Configuration loaded.'};"
         "$('config').onsubmit=async e=>{e.preventDefault();const auth={'Authorization':'Bearer '+$('token').value,'Content-Type':'application/json'};const current=await fetch('/api/config',{headers:auth});if(!current.ok){$('result').textContent='Authorization failed.';return}const c=await current.json();c.wifiSsid=$('ssid').value;c.wifiPassword=$('password').value;c.radioProfile=$('profile').value;c.baudRate=Number($('baud').value);c.tcpPort=Number($('tcp').value);c.rigctldPort=Number($('rig').value);c.wifiStationEnabled=$('station').checked;c.wifiAccessPointEnabled=$('ap').checked;const r=await fetch('/api/config',{method:'PUT',headers:auth,body:JSON.stringify(c)});$('result').textContent=r.ok?'Saved. Restart affected services to apply changes.':'Save failed: '+await r.text();if(r.ok)$('password').value=''};</script></html>";
     httpd_resp_set_type(request, "text/html; charset=utf-8");
     return httpd_resp_sendstr(request, page);

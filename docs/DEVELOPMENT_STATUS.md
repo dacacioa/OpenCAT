@@ -27,13 +27,13 @@ Last updated: 2026-12-31
 
 ## Build and tests
 
-- Firmware build: GitHub CI passed both passive diagnostics and the manually configured bridge radio path on commit `72a0cb4`. The newer CI run for security, router, and radio-detection integration is pending.
-- Unit tests: 22 Python-discovered host tests pass locally. These include portable C descriptor-parser, CAT-router, configuration-validation, BLE notification chunking, and radio detection tests; configuration API source-contract checks; QMX and Icom simulators; and rigctld command/TCP fixtures. The portable configuration C test also passed AddressSanitizer and UndefinedBehaviorSanitizer.
+- Firmware build: GitHub CI passed both passive diagnostics and the manually configured bridge radio path on commit `73b0dd0` (run 52968846251). This includes the CAT router integration, radio detection component, and configuration hardening.
+- Unit tests: 23 Python-discovered host tests pass locally. The previous CI run passed the 22-test suite before the latest embedded setup-page contract test. The tests include portable C descriptor-parser, CAT-router, configuration-validation, BLE notification chunking, and radio detection tests; configuration API source-contract checks; QMX and Icom simulators; and rigctld command/TCP fixtures. The portable configuration C test also passed AddressSanitizer and UndefinedBehaviorSanitizer.
 - Site/manifest validation: passes locally against the current development manifest.
-- ESP-IDF TCP, BLE, USB adapter, configuration, and bridge changes have not all been covered by one successful CI run yet. The workflow builds separate diagnostics and bridge configurations.
+- ESP-IDF TCP, BLE, USB adapter, configuration, and bridge components compile in the diagnostics/bridge CI matrix. The newest BLE mbuf-length and config-page changes are awaiting a fresh CI run.
 - Site/manifest validation: passed against manifest generated from the actual ESP-IDF `flasher_args.json`; component offsets were read from build metadata and all three image SHA-256 values were checked.
 - Hardware tests: not run; Freenove N8R8 is unavailable.
-- GitHub Actions CI and Pages workflows passed for commit `72a0cb4`; CI for later radio detection, bridge router, and configuration hardening is pending. Public Pages deployment status follows the latest successful Pages workflow.
+- GitHub Actions CI passed for commit `73b0dd0`; Pages passed for commit `72a0cb4` and the public development installer remains available.
 - Published channel: `0.1.0-dev.2` development diagnostic, including the portable descriptor parser. No stable release exists. Local generated build output remains ignored and is not committed.
 
 ## Limitations and known issues

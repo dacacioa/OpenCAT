@@ -29,6 +29,12 @@ class ConfigServerContractTests(unittest.TestCase):
     def test_page_uses_text_content_instead_of_html_injection_sink(self):
         self.assertIn("textContent=", SERVER_SOURCE)
         self.assertNotIn("innerHTML", SERVER_SOURCE)
+        self.assertIn("Load current configuration", SERVER_SOURCE)
+        self.assertIn("headers:{'Authorization':'Bearer '+$('token').value}", SERVER_SOURCE)
+
+    def test_configuration_read_is_not_cached(self):
+        config_get = SERVER_SOURCE[SERVER_SOURCE.index("static esp_err_t config_get"):SERVER_SOURCE.index("static esp_err_t config_put")]
+        self.assertIn('"Cache-Control", "no-store"', config_get)
 
 
 if __name__ == "__main__":
