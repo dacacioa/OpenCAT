@@ -49,6 +49,27 @@ class ConfigServerContractTests(unittest.TestCase):
         config_get = SERVER_SOURCE[SERVER_SOURCE.index("static esp_err_t config_get"):SERVER_SOURCE.index("static esp_err_t config_put")]
         self.assertIn('"Cache-Control", "no-store"', config_get)
 
+    def test_live_status_is_authenticated_bounded_and_not_cached(self):
+        status_get = SERVER_SOURCE[
+            SERVER_SOURCE.index("static esp_err_t status_get"):
+            SERVER_SOURCE.index("static esp_err_t config_get")
+        ]
+        for field in ("usbPresent", "radioConnected", "bleConnected", "radioProfile",
+                      "radioModel", "detectionConfidence", "usbVendorId", "usbProductId",
+                      "usbInterface", "serialDriver", "rawTcpEnabled", "rigctldEnabled",
+                      "catOwner", "hardwareValidated"):
+            self.assertIn(f'"{field}"', status_get)
+        self.assertIn("authorized(request)", status_get)
+        self.assertIn("server->status_provider(&status, server->status_provider_context)", status_get)
+        self.assertIn('"Cache-Control", "no-store"', status_get)
+        self.assertIn("status.radio_model[sizeof(status.radio_model) - 1U] = '\\0'", status_get)
+
+    def test_live_status_page_uses_authenticated_polling_and_text_rendering(self):
+        self.assertIn("fetch('/api/status',{headers:headers(),cache:'no-store'})", SERVER_SOURCE)
+        self.assertIn("setInterval(refreshStatus,2000)", SERVER_SOURCE)
+        self.assertIn("$('status').textContent=", SERVER_SOURCE)
+        self.assertIn('aria-live=\\"polite\\">Loading device status', SERVER_SOURCE)
+
     def test_network_services_are_explicit_persistent_opt_ins(self):
         for field in ("rawTcpEnabled", "rigctldEnabled", "mdnsEnabled"):
             self.assertIn(f'cJSON_AddBoolToObject(root, "{field}"', SERVER_SOURCE)
