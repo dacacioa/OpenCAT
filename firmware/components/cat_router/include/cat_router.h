@@ -10,6 +10,7 @@ typedef enum {
     OPENCAT_CAT_CLIENT_NONE = 0,
     OPENCAT_CAT_CLIENT_BLE,
     OPENCAT_CAT_CLIENT_TCP,
+    OPENCAT_CAT_CLIENT_RIGCTLD,
 } opencat_cat_client_t;
 
 typedef struct {

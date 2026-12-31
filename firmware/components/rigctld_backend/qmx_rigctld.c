@@ -101,8 +101,11 @@ int opencat_qmx_rigctld_query(const char *line, char *response,
         size_t response_length = 0U;
         uint64_t frequency_hz = 0U;
         if (!query_radio(context, frequency_query, sizeof(frequency_query), radio_response,
-                         sizeof(radio_response), &response_length) ||
-            !parse_frequency(radio_response, response_length, &frequency_hz)) {
+                         sizeof(radio_response), &response_length)) {
+            /* A transaction failure may leave a late CAT reply; close this client session. */
+            return -1;
+        }
+        if (!parse_frequency(radio_response, response_length, &frequency_hz)) {
             return report_error(response, response_capacity);
         }
         return send_response(response, response_capacity, "%llu\nVFOA\n",
@@ -113,8 +116,11 @@ int opencat_qmx_rigctld_query(const char *line, char *response,
         size_t response_length = 0U;
         const char *mode = NULL;
         if (!query_radio(context, mode_query, sizeof(mode_query), radio_response,
-                         sizeof(radio_response), &response_length) ||
-            !parse_mode(radio_response, response_length, &mode)) {
+                         sizeof(radio_response), &response_length)) {
+            /* A transaction failure may leave a late CAT reply; close this client session. */
+            return -1;
+        }
+        if (!parse_mode(radio_response, response_length, &mode)) {
             return report_error(response, response_capacity);
         }
         return send_response(response, response_capacity, "%s\n0\n", mode);

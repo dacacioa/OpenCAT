@@ -29,7 +29,8 @@ static size_t ring_read(opencat_cat_ring_t *ring, uint8_t *bytes, size_t capacit
 
 static bool valid_client(opencat_cat_client_t client)
 {
-    return client == OPENCAT_CAT_CLIENT_BLE || client == OPENCAT_CAT_CLIENT_TCP;
+    return client == OPENCAT_CAT_CLIENT_BLE || client == OPENCAT_CAT_CLIENT_TCP ||
+           client == OPENCAT_CAT_CLIENT_RIGCTLD;
 }
 
 static void acquire(opencat_cat_router_t *router)

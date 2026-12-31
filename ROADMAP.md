@@ -77,8 +77,10 @@
 6. A documented rigctld-compatible subset.
    - [x] Add a host-tested read-only default-protocol command handler for frequency, mode, VFO, and supported-mode query responses.
    - [x] Add an ESP-IDF callback-backed TCP listener with client ownership and timeout handling.
-   - [x] Add a portable read-only QMX backend for frequency/mode queries with strict CAT response parsing and host fixtures.
-   - [ ] Provide the serialized CAT transaction callback and start the rigctld listener from the bridge runtime.
+   - [x] Add a portable QMX read-only rigctld callback and timed router transaction adapter with fragmented-response handling.
+   - [x] Give rigctld its own CAT router owner identity, separate from raw TCP.
+   - [ ] Start the rigctld listener only after secure Wi-Fi provisioning is integrated.
+   - [ ] Validate QMX backend behavior against a physical radio and installed Hamlib clients.
    - [ ] Validate against installed Hamlib clients.
 7. Hardware, security, and release readiness.
 

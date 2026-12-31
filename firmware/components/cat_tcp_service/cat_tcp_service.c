@@ -14,6 +14,13 @@
 
 static const char *TAG = "opencat_tcp";
 
+static opencat_cat_client_t service_client(const opencat_cat_tcp_service_t *service)
+{
+    return service->protocol == OPENCAT_TCP_PROTOCOL_RIGCTLD_READ_ONLY
+               ? OPENCAT_CAT_CLIENT_RIGCTLD
+               : OPENCAT_CAT_CLIENT_TCP;
+}
+
 static void release_client(opencat_cat_tcp_service_t *service)
 {
     if (service->client_socket >= 0) {
@@ -22,8 +29,8 @@ static void release_client(opencat_cat_tcp_service_t *service)
         service->client_socket = -1;
     }
     if (service->router != NULL &&
-        opencat_cat_router_owner(service->router) == OPENCAT_CAT_CLIENT_TCP) {
-        (void)opencat_cat_router_release(service->router, OPENCAT_CAT_CLIENT_TCP);
+        opencat_cat_router_owner(service->router) == service_client(service)) {
+        (void)opencat_cat_router_release(service->router, service_client(service));
     }
 }
 
@@ -124,7 +131,7 @@ static void server_task(void *argument)
             continue;
         }
         if (service->router != NULL &&
-            !opencat_cat_router_claim(service->router, OPENCAT_CAT_CLIENT_TCP)) {
+            !opencat_cat_router_claim(service->router, service_client(service))) {
             close(client);
             continue;
         }
