@@ -9,6 +9,17 @@
 
 static const char *TAG = "opencat_bridge";
 static opencat_cat_router_t cat_router;
+static portMUX_TYPE cat_router_mux = portMUX_INITIALIZER_UNLOCKED;
+
+static void cat_router_lock(void *context)
+{
+    portENTER_CRITICAL((portMUX_TYPE *)context);
+}
+
+static void cat_router_unlock(void *context)
+{
+    portEXIT_CRITICAL((portMUX_TYPE *)context);
+}
 
 #if CONFIG_OPENCAT_BRIDGE_RADIO_ENABLED
 static opencat_usb_serial_device_t *radio_serial;
@@ -186,6 +197,11 @@ void app_main(void)
 
 #if CONFIG_OPENCAT_BRIDGE_RADIO_ENABLED
     opencat_cat_router_init(&cat_router);
+    if (!opencat_cat_router_set_synchronizer(&cat_router, cat_router_lock,
+                                             cat_router_unlock, &cat_router_mux)) {
+        ESP_LOGE(TAG, "Could not initialize CAT router synchronization");
+        return;
+    }
     error = start_radio_serial();
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "Radio serial link remains inactive; BLE NUS is available without CAT forwarding");

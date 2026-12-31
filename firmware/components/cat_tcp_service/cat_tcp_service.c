@@ -22,7 +22,7 @@ static void release_client(opencat_cat_tcp_service_t *service)
         service->client_socket = -1;
     }
     if (service->router != NULL &&
-        service->router->owner == OPENCAT_CAT_CLIENT_TCP) {
+        opencat_cat_router_owner(service->router) == OPENCAT_CAT_CLIENT_TCP) {
         (void)opencat_cat_router_release(service->router, OPENCAT_CAT_CLIENT_TCP);
     }
 }

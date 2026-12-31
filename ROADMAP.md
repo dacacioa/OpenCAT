@@ -35,6 +35,7 @@
    - [x] Add a host simulator for the documented read-only `FA;`, `MD;`, and `IF;` query subset.
    - [x] Test fragmented/coalesced CAT byte streams and malformed or unsupported commands.
    - [x] Add a portable single-owner CAT router with bounded byte queues and host tests.
+   - [x] Add optional router synchronization callbacks, a FreeRTOS portMUX in bridge mode, and a concurrent host ordering test.
    - [x] Pin Espressif CDC-ACM and CP210x host components for the upcoming adapter integration.
    - [x] Add an ESP-IDF serial adapter API with safe line-control defaults.
    - [x] Implement the ESP-IDF CDC-ACM and CP210x adapter; compile verified in the diagnostic/bridge CI matrix.
@@ -46,7 +47,7 @@
    - [x] Add a manually configured NUS-to-USB-serial byte pump with radio I/O disabled by default.
    - [x] Add a separate CI build configuration that compiles the bridge radio path without flashing hardware.
    - [x] Route bridge bytes through the single-owner CAT router; claim on BLE connect and release/clear queues on disconnect.
-   - [ ] Connect the CAT router and TCP service to transport ownership/lifecycle callbacks.
+   - [ ] Start and connect the TCP service with the synchronized router and transport lifecycle callbacks.
    - [ ] Review pairing/encryption policy and validate HaLo on hardware.
    - [ ] Validate NUS interoperability with HaLo on hardware.
 3. Icom CI-V and CP210x support.

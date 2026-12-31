@@ -22,10 +22,18 @@ typedef struct {
     opencat_cat_client_t owner;
     opencat_cat_ring_t to_radio;
     opencat_cat_ring_t to_client;
+    void (*lock)(void *context);
+    void (*unlock)(void *context);
+    void *synchronization_context;
 } opencat_cat_router_t;
 
-/* This portable primitive is not internally synchronized; callers must serialize access. */
+/* Calls remain portable; install a pair of synchronization callbacks before sharing across tasks. */
 void opencat_cat_router_init(opencat_cat_router_t *router);
+bool opencat_cat_router_set_synchronizer(opencat_cat_router_t *router,
+                                         void (*lock)(void *context),
+                                         void (*unlock)(void *context),
+                                         void *context);
+opencat_cat_client_t opencat_cat_router_owner(opencat_cat_router_t *router);
 bool opencat_cat_router_claim(opencat_cat_router_t *router, opencat_cat_client_t client);
 bool opencat_cat_router_release(opencat_cat_router_t *router, opencat_cat_client_t client);
 size_t opencat_cat_router_client_write(opencat_cat_router_t *router, opencat_cat_client_t client,
