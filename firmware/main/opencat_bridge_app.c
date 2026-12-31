@@ -26,23 +26,33 @@ static void usb_host_library_task(void *argument)
 static void byte_bridge_task(void *argument)
 {
     (void)argument;
-    uint8_t bytes[OPENCAT_USB_SERIAL_RX_CHUNK_SIZE];
+    uint8_t incoming[OPENCAT_USB_SERIAL_RX_CHUNK_SIZE];
+    uint8_t outgoing[OPENCAT_USB_SERIAL_RX_CHUNK_SIZE];
+    size_t pending_radio_length = 0;
     while (true) {
         size_t length = 0;
-        esp_err_t error = opencat_ble_nus_read(bytes, sizeof(bytes), &length, 10);
+        esp_err_t error = opencat_ble_nus_read(incoming, sizeof(incoming), &length, 10);
         if (error == ESP_OK && length > 0) {
-            error = opencat_usb_serial_write(radio_serial, bytes, length, 250);
+            error = opencat_usb_serial_write(radio_serial, incoming, length, 250);
             if (error != ESP_OK) {
                 ESP_LOGW(TAG, "Radio serial write failed: %s", esp_err_to_name(error));
             }
         }
 
-        error = opencat_usb_serial_read(radio_serial, bytes, sizeof(bytes), 10, &length);
-        if (error == ESP_OK && length > 0) {
-            error = opencat_ble_nus_notify(bytes, length);
+        if (pending_radio_length == 0) {
+            error = opencat_usb_serial_read(radio_serial, outgoing, sizeof(outgoing), 10, &length);
+            if (error == ESP_OK && length > 0) {
+                pending_radio_length = length;
+            }
+        }
+        if (pending_radio_length > 0) {
+            error = opencat_ble_nus_notify(outgoing, pending_radio_length);
             if (error != ESP_OK) {
-                ESP_LOGW(TAG, "BLE notification failed; radio response chunk was not forwarded: %s",
+                ESP_LOGW(TAG, "BLE notification is backpressured; retaining radio response chunk: %s",
                          esp_err_to_name(error));
+                vTaskDelay(pdMS_TO_TICKS(20));
+            } else {
+                pending_radio_length = 0;
             }
         }
     }
