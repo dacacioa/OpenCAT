@@ -6,7 +6,7 @@ Last updated: 2026-12-31
 
 - Public repository initialized for OpenCAT development.
 - ESP-IDF 5.5.2 baseline and ESP32-S3 firmware project skeleton.
-- ESP-IDF component manifest pins Espressif USB Host CDC-ACM v2.5.0, CP210x VCP v2.2.0, and FTDI VCP v2.1.1. The FTDI dependency and adapter path are awaiting the current firmware CI result.
+- ESP-IDF component manifest pins Espressif USB Host CDC-ACM v2.5.0, CP210x VCP v2.2.0, FTDI VCP v2.1.1, and CH34x VCP v2.2.1. The CH34x adapter accepts only WCH VID 0x1A86 with CH340/CH341 PIDs 0x7522, 0x7523, or 0x5523. The component documents limited implementation and does not claim CH343 support. The latest USB dependency changes are awaiting firmware CI.
 - Opt-in Wi-Fi lifecycle component supports Station or secured WPA2 access-point mode, rejects the unsupported combined mode, bounds reconnect attempts, and does not log credentials. It is not started by the application yet; the current saved configuration has a single SSID/password pair and cannot provision both modes independently.
 - Portable QMX rigctld backend converts read-only `FA;`/`MD;` replies into rigctld frequency, mode, and VFO responses. It rejects setters and malformed replies. The listener is not connected to a serial transaction callback or started in the application.
 - ESP-IDF Kconfig selects passive diagnostics by default or an experimental bridge entry point. The bridge can start a manually VID/PID/interface/serial-configured NUS-to-USB byte pump; radio I/O remains disabled by default.
@@ -45,7 +45,7 @@ Last updated: 2026-12-31
 - USB string descriptors are fetched and used for passive detection; raw strings are not logged. Contents and the QMX profile match still need verification on physical USB devices.
 - Host fixtures validate descriptor parsing but cannot validate USB Host enumeration or disconnect callbacks on the ESP32-S3.
 - USB host peripheral pin routing and VBUS source/control are not configured per-board. Electrical design is unverified.
-- The passive diagnostic parser identifies CDC communication/data interface classes only. The serial adapter code supports CDC-ACM, CP210x, and FTDI FT232/FT231; CH34x is not implemented. Driver selection is configured manually; automatic USB chipset selection remains pending.
+- The passive diagnostic parser identifies CDC communication/data interface classes only. The serial adapter code supports CDC-ACM, CP210x, FTDI FT232/FT231, and Espressif's limited CH340/CH341 VCP adapter. Driver selection is configured manually; automatic USB chipset selection remains pending.
 - The USB serial adapter and BLE pump compile in the selectable bridge build but are not part of the default diagnostic runtime. The CP210x VCP component API does not expose USB address selection, so the current adapter is limited to one matching CP210x device. The manually configured bridge path currently has no reconnect/profile persistence.
 - The bridge path starts raw TCP with loopback-only binding and synchronized single-owner arbitration. An opt-in Wi-Fi Station/AP component now exists, but the app does not start it and other network devices cannot reach the listener. rigctld is not started because a live protocol query backend is still missing. Serial profile selection remains manual; reconnect and persisted profile behavior remain incomplete.
 - Radio profiles and evidence scoring are host-tested and now run during passive diagnostic enumeration using manufacturer/product strings. They are not yet used to configure bridge startup.

@@ -8,6 +8,7 @@
 #include "usb/cdc_acm_host.h"
 #include "usb/vcp_cp210x.h"
 #include "usb/vcp_ftdi.h"
+#include "usb/vcp_ch34x.h"
 
 typedef struct {
     size_t length;
@@ -35,9 +36,7 @@ static bool valid_config(const opencat_usb_serial_config_t *config)
     return config != NULL && config->line.baud_rate > 0 && config->line.data_bits >= 5 &&
            config->line.data_bits <= 8 && (config->line.stop_bits == 1 || config->line.stop_bits == 2) &&
            config->line.parity <= 2 &&
-           (config->driver == OPENCAT_USB_SERIAL_CDC_ACM ||
-            config->driver == OPENCAT_USB_SERIAL_CP210X ||
-            config->driver == OPENCAT_USB_SERIAL_FTDI);
+           opencat_usb_serial_id_matches(config->driver, config->vendor_id, config->product_id);
 }
 
 esp_err_t opencat_usb_serial_driver_install(void)
@@ -83,22 +82,14 @@ esp_err_t opencat_usb_serial_open(const opencat_usb_serial_config_t *config,
     };
     esp_err_t err;
     if (config->driver == OPENCAT_USB_SERIAL_CP210X) {
-        if (config->vendor_id != SILICON_LABS_VID ||
-            (config->product_id != CP210X_PID && config->product_id != CP2105_PID &&
-             config->product_id != CP2108_PID)) {
-            err = ESP_ERR_INVALID_ARG;
-        } else {
-            err = cp210x_vcp_open(config->product_id, config->interface_index,
-                                  &device_config, &device->handle);
-        }
+        err = cp210x_vcp_open(config->product_id, config->interface_index,
+                              &device_config, &device->handle);
     } else if (config->driver == OPENCAT_USB_SERIAL_FTDI) {
-        if (config->vendor_id != FTDI_VID ||
-            (config->product_id != FT232_PID && config->product_id != FT231_PID)) {
-            err = ESP_ERR_INVALID_ARG;
-        } else {
-            err = ftdi_vcp_open(config->product_id, config->interface_index,
-                                &device_config, &device->handle);
-        }
+        err = ftdi_vcp_open(config->product_id, config->interface_index,
+                            &device_config, &device->handle);
+    } else if (config->driver == OPENCAT_USB_SERIAL_CH34X) {
+        err = ch34x_vcp_open(config->product_id, config->interface_index,
+                             &device_config, &device->handle);
     } else {
         const cdc_acm_host_open_config_t open_config = {
             .vid = config->vendor_id,

@@ -6,15 +6,10 @@
 
 #include "esp_err.h"
 #include "usb/cdc_host_types.h"
+#include "usb_serial_id.h"
 
 #define OPENCAT_USB_SERIAL_RX_CHUNK_SIZE 256U
 #define OPENCAT_USB_SERIAL_RX_QUEUE_DEPTH 8U
-
-typedef enum {
-    OPENCAT_USB_SERIAL_CDC_ACM,
-    OPENCAT_USB_SERIAL_CP210X,
-    OPENCAT_USB_SERIAL_FTDI,
-} opencat_usb_serial_driver_t;
 
 typedef struct {
     uint32_t baud_rate;
