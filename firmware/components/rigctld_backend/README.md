@@ -28,3 +28,6 @@ python3 -m unittest tests/test_qmx_rigctld_backend.py -v
 These tests establish parser and callback behavior against fixtures only. They
 do not establish QMX firmware behavior, serial timing, or Hamlib-client
 interoperability on hardware.
+
+Mode codes and CAT response shape follow the [QMX CAT programming manual,
+firmware 1_03_000](https://www.qrp-labs.com/images/qmx/manuals/cat_1_03_000.pdf).
