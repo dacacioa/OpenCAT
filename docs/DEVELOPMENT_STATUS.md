@@ -20,8 +20,8 @@ Last updated: 2026-12-31
 - Unit tests: 2 Python-discovered host tests passed. The USB parser test compiles and runs the portable C parser using the host C compiler.
 - Site/manifest validation: passed against manifest generated from the actual ESP-IDF `flasher_args.json`; component offsets were read from build metadata and all three image SHA-256 values were checked.
 - Hardware tests: not run; Freenove N8R8 is unavailable.
-- GitHub Actions CI and Pages workflows passed for the initial milestone. The current parser change is pending the next CI and Pages run. Public HTML, prior manifest, application binary, and SHA-256 sidecar returned HTTP 200; all three remote firmware-part checksums matched.
-- Published channel: `0.1.0-dev.1` development diagnostic only; it predates the portable parser update. No stable release exists. Local generated build output remains ignored and is not committed.
+- GitHub Actions CI and Pages workflows passed for commit `0cf4124`. Public HTML, current manifest, application binary, and SHA-256 sidecar returned HTTP 200; all three remote firmware-part checksums matched.
+- Published channel: `0.1.0-dev.2` development diagnostic, including the portable descriptor parser. No stable release exists. Local generated build output remains ignored and is not committed.
 
 ## Limitations and known issues
 
@@ -41,4 +41,4 @@ Last updated: 2026-12-31
 
 ## Recommended next task
 
-After CI and Pages rebuild the current parser revision, verify that the development manifest and binary match the latest commit. When the Freenove board arrives, complete electrical inspection and passive enumeration with inexpensive USB devices before connecting a radio.
+When the Freenove board arrives, complete electrical inspection and passive enumeration with inexpensive USB devices before connecting a radio.
