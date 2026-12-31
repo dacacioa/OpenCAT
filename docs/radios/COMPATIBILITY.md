@@ -1,5 +1,11 @@
 # Radio Compatibility Matrix
 
+## Detection implementation status
+
+The portable detection component currently recognizes the QMX from a product string containing `QMX`. A QRP Labs manufacturer string alone is not enough to identify a model, and a Kenwood-compatible CAT identifier is deliberately not treated as a model identity. The component includes an IC-7300 profile entry, but does not auto-identify that radio from a CP210x VID/PID because that identifies the USB bridge chipset, not the radio. Detection does not send probes.
+
+These profile rules are host-tested. They are not yet wired into USB enumeration or the active bridge, and no radio has been hardware validated.
+
 No radio has been hardware validated by OpenCAT. The website lists every candidate as **Not hardware validated**. Compatibility categories describe software evidence only: **Planned**, **Theoretical compatibility**, or **Simulator tested**. **Hardware tested** and **Fully validated** require documented tests on physical hardware. Do not promote a radio based on USB chipset or CAT identification response alone.
 
 | Manufacturer | Model | USB interface / driver | CAT protocol | Adapter | Auto-detection | Status | Known limitations |

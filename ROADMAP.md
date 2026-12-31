@@ -36,14 +36,14 @@
    - [x] Add a portable single-owner CAT router with bounded byte queues and host tests.
    - [x] Pin Espressif CDC-ACM and CP210x host components for the upcoming adapter integration.
    - [x] Add an ESP-IDF serial adapter API with safe line-control defaults; runtime integration and CI compile verification are pending.
-   - [ ] Implement and compile the ESP-IDF CDC-ACM CAT adapter.
+   - [x] Implement the ESP-IDF CDC-ACM and CP210x adapter; compile verification is in the current diagnostic/bridge CI runs.
    - [ ] Validate QMX USB identity, serial settings, and read-only responses with hardware.
 2. BLE Nordic UART Service bridge and HaLo compatibility validation.
    - [x] Add an ESP-IDF NUS component with standard UUIDs, bounded RX, MTU-aware notifications, and start/stop lifecycle.
    - [x] Add an explicit Kconfig application choice while preserving passive diagnostics as the default.
    - [x] Add a manually configured NUS-to-USB-serial byte pump with radio I/O disabled by default.
    - [x] Add a separate CI build configuration that compiles the bridge radio path without flashing hardware.
-   - [ ] Connect NUS to CAT router ownership and the running TCP service.
+   - [ ] Connect NUS and USB serial through CAT router ownership and the running TCP service.
    - [ ] Review pairing/encryption policy and validate HaLo on hardware.
    - [ ] Validate NUS interoperability with HaLo on hardware.
 3. Icom CI-V and CP210x support.
@@ -52,9 +52,13 @@
    - [ ] Implement CI-V firmware profile and CP210x transport.
    - [ ] Validate with IC-7300 hardware.
 4. Additional profiles, detection, and USB serial drivers.
+   - [x] Add a portable profile registry and conservative passive evidence matcher for QMX and IC-7300 profile metadata.
+   - [ ] Wire USB identity/string evidence into profile selection; do not identify a radio from a shared serial chipset.
+   - [ ] Add FTDI and CH34x driver support after dependency/API and license review.
 5. Wi-Fi, raw CAT TCP, and local configuration.
    - [x] Add ESP-IDF raw CAT and read-only rigctld TCP service components with loopback-only defaults.
    - [x] Add embedded HTTP status/configuration service and NVS-backed settings validation.
+   - [x] Add an English setup page and authenticated configuration writes.
    - [ ] Connect the TCP services to a running radio backend and configurable Wi-Fi mode.
    - [ ] Add embedded configuration UI and authentication policy.
 6. A documented rigctld-compatible subset.
