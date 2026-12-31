@@ -121,6 +121,9 @@ static esp_err_t config_get(httpd_req_t *request)
     }
     httpd_resp_set_type(request, "application/json");
     httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+    if (strcmp(request->uri, "/api/config/export") == 0) {
+        httpd_resp_set_hdr(request, "Content-Disposition", "attachment; filename=opencat-config.json");
+    }
     error = httpd_resp_sendstr(request, body);
     cJSON_free(body);
     return error;
@@ -197,6 +200,27 @@ static esp_err_t config_put(httpd_req_t *request)
     return httpd_resp_sendstr(request, "{\"saved\":true}");
 }
 
+static esp_err_t config_factory_reset(httpd_req_t *request)
+{
+    if (!authorized(request, ((opencat_config_server_t *)request->user_ctx)->authorization_token)) {
+        httpd_resp_set_status(request, "401 Unauthorized");
+        return httpd_resp_sendstr(request, "Unauthorized");
+    }
+    if (request->content_len != 0U) {
+        httpd_resp_set_status(request, "400 Bad Request");
+        return httpd_resp_sendstr(request, "Factory reset does not accept a request body");
+    }
+    opencat_config_t defaults;
+    opencat_config_defaults(&defaults);
+    esp_err_t error = write_config(&defaults);
+    if (error != ESP_OK) {
+        httpd_resp_set_status(request, "500 Internal Server Error");
+        return httpd_resp_sendstr(request, "Factory reset could not be saved");
+    }
+    httpd_resp_set_status(request, "204 No Content");
+    return httpd_resp_send(request, NULL, 0);
+}
+
 static esp_err_t page_get(httpd_req_t *request)
 {
     static const char page[] =
@@ -214,10 +238,16 @@ static esp_err_t page_get(httpd_req_t *request)
         "<label>rigctld TCP port<input id=\"rig\" type=\"number\" min=\"1\" max=\"65535\" value=\"4532\"></label>"
         "<label><input id=\"station\" type=\"checkbox\"> Enable Wi-Fi station mode</label>"
         "<label><input id=\"ap\" type=\"checkbox\"> Enable Wi-Fi access point mode</label>"
-        "<button type=\"button\" id=\"load\">Load current configuration</button><button>Save configuration</button></form><output id=\"result\"></output>"
+        "<button type=\"button\" id=\"load\">Load current configuration</button><button>Save configuration</button></form><h2>Backup and reset</h2>"
+        "<button id=\"export\" type=\"button\">Export redacted configuration</button>"
+        "<label>Import configuration file<input id=\"import\" type=\"file\" accept=\"application/json,.json\"></label>"
+        "<button id=\"reset\" type=\"button\">Factory reset</button><output id=\"result\"></output>"
         "<script>const $=id=>document.getElementById(id);fetch('/api/status').then(r=>r.json()).then(s=>$('status').textContent=`${s.firmware} — USB: ${s.usb}; BLE: ${s.ble}; Radio: ${s.radio}`);"
         "$('load').onclick=async()=>{const r=await fetch('/api/config',{headers:{'Authorization':'Bearer '+$('token').value}});if(!r.ok){$('result').textContent='Authorization failed.';return}const c=await r.json();$('ssid').value=c.wifiSsid;$('profile').value=c.radioProfile;$('baud').value=c.baudRate;$('tcp').value=c.tcpPort;$('rig').value=c.rigctldPort;$('station').checked=c.wifiStationEnabled;$('ap').checked=c.wifiAccessPointEnabled;$('result').textContent='Configuration loaded.'};"
         "$('config').onsubmit=async e=>{e.preventDefault();const auth={'Authorization':'Bearer '+$('token').value,'Content-Type':'application/json'};const current=await fetch('/api/config',{headers:auth});if(!current.ok){$('result').textContent='Authorization failed.';return}const c=await current.json();c.wifiSsid=$('ssid').value;c.wifiPassword=$('password').value;c.radioProfile=$('profile').value;c.baudRate=Number($('baud').value);c.tcpPort=Number($('tcp').value);c.rigctldPort=Number($('rig').value);c.wifiStationEnabled=$('station').checked;c.wifiAccessPointEnabled=$('ap').checked;const r=await fetch('/api/config',{method:'PUT',headers:auth,body:JSON.stringify(c)});$('result').textContent=r.ok?'Saved. Restart affected services to apply changes.':'Save failed: '+await r.text();if(r.ok)$('password').value=''};</script></html>";
+        "$('export').onclick=async()=>{const r=await fetch('/api/config/export',{headers:{'Authorization':'Bearer '+$('token').value}});if(!r.ok){$('result').textContent='Export failed: '+await r.text();return}const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='opencat-config.json';a.click();URL.revokeObjectURL(a.href)};"
+        "$('import').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>768){$('result').textContent='Import rejected: file exceeds 768 bytes.';e.target.value='';return}try{const c=JSON.parse(await f.text());if(!c||typeof c!=='object'||Array.isArray(c))throw Error('Expected a JSON object');if(!c.wifiPassword)c.wifiPassword='';const r=await fetch('/api/config/import',{method:'PUT',headers:{'Authorization':'Bearer '+$('token').value,'Content-Type':'application/json'},body:JSON.stringify(c)});$('result').textContent=r.ok?'Configuration imported.':'Import rejected: '+await r.text()}catch(err){$('result').textContent='Import rejected: invalid JSON.'}e.target.value=''};"
+        "$('reset').onclick=async()=>{if(!confirm('Reset OpenCAT configuration to factory defaults?'))return;const r=await fetch('/api/config',{method:'DELETE',headers:{'Authorization':'Bearer '+$('token').value}});$('result').textContent=r.ok?'Factory defaults saved.':'Reset failed: '+await r.text()};</script></html>";
     httpd_resp_set_type(request, "text/html; charset=utf-8");
     return httpd_resp_sendstr(request, page);
 }
@@ -241,7 +271,10 @@ esp_err_t opencat_config_server_start(opencat_config_server_t *server,
         {.uri = "/", .method = HTTP_GET, .handler = page_get, .user_ctx = server},
         {.uri = "/api/status", .method = HTTP_GET, .handler = status_get, .user_ctx = server},
         {.uri = "/api/config", .method = HTTP_GET, .handler = config_get, .user_ctx = server},
+        {.uri = "/api/config/export", .method = HTTP_GET, .handler = config_get, .user_ctx = server},
         {.uri = "/api/config", .method = HTTP_PUT, .handler = config_put, .user_ctx = server},
+        {.uri = "/api/config/import", .method = HTTP_PUT, .handler = config_put, .user_ctx = server},
+        {.uri = "/api/config", .method = HTTP_DELETE, .handler = config_factory_reset, .user_ctx = server},
     };
     for (size_t index = 0; index < sizeof(routes) / sizeof(routes[0]); ++index) {
         error = httpd_register_uri_handler(server->http_server, &routes[index]);

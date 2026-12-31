@@ -36,6 +36,23 @@ class ConfigServerContractTests(unittest.TestCase):
         config_get = SERVER_SOURCE[SERVER_SOURCE.index("static esp_err_t config_get"):SERVER_SOURCE.index("static esp_err_t config_put")]
         self.assertIn('"Cache-Control", "no-store"', config_get)
 
+    def test_import_export_and_factory_reset_contracts_are_registered(self):
+        self.assertIn('"/api/config/export"', SERVER_SOURCE)
+        self.assertIn('"/api/config/import"', SERVER_SOURCE)
+        self.assertIn("HTTP_DELETE, .handler = config_factory_reset", SERVER_SOURCE)
+        self.assertIn("if(!c.wifiPassword)c.wifiPassword=''", SERVER_SOURCE)
+        self.assertIn('"Content-Disposition", "attachment; filename=opencat-config.json"', SERVER_SOURCE)
+        self.assertIn(".uri = \"/api/config/import\", .method = HTTP_PUT, .handler = config_put", SERVER_SOURCE)
+        self.assertIn("Factory reset does not accept a request body", SERVER_SOURCE)
+
+    def test_factory_reset_authenticates_and_rejects_body_before_nvs_write(self):
+        handler = SERVER_SOURCE[
+            SERVER_SOURCE.index("static esp_err_t config_factory_reset"):
+            SERVER_SOURCE.index("static esp_err_t page_get")
+        ]
+        self.assertLess(handler.index("authorized(request"), handler.index("request->content_len"))
+        self.assertLess(handler.index("request->content_len"), handler.index("write_config(&defaults)"))
+
 
 if __name__ == "__main__":
     unittest.main()
