@@ -30,6 +30,18 @@
       <p class="fine-print">Use a compatible desktop browser with Web Serial support, such as Chrome or Edge. Browser-based flashing is not offered for iPhone Safari.</p>
     </section>
 
+    <section class="panel">
+      <h2>Installation guide</h2>
+      <ol>
+        <li>Connect the ESP32-S3 USB-UART programming port to a desktop computer.</li>
+        <li>Select the exact board and firmware channel when an image is available.</li>
+        <li>Choose the matching serial port in the browser installer.</li>
+        <li>Follow the displayed bootloader and recovery instructions.</li>
+        <li>Complete the electrical checks before connecting a transceiver to USB-OTG.</li>
+      </ol>
+      <p>Initial firmware is diagnostic-only. It must not send CAT commands or activate PTT, CW, RTS, or DTR during device discovery.</p>
+    </section>
+
     <section class="grid" aria-label="Project information">
       <article class="panel">
         <h2>Initial hardware</h2>
@@ -79,18 +91,6 @@
         </table>
       </div>
       <p class="fine-print">“Simulator” means host-side protocol fixtures only. It does not confirm USB enumeration, serial settings, CAT behavior on a physical radio, or a complete OpenCAT hardware setup. See the <a href="https://github.com/dacacioa/OpenCAT/blob/main/docs/radios/COMPATIBILITY.md">full compatibility matrix</a>.</p>
-    </section>
-
-    <section class="panel">
-      <h2>Installation guide</h2>
-      <ol>
-        <li>Connect the ESP32-S3 USB-UART programming port to a desktop computer.</li>
-        <li>Select the exact board and firmware channel when an image is available.</li>
-        <li>Choose the matching serial port in the browser installer.</li>
-        <li>Follow the displayed bootloader and recovery instructions.</li>
-        <li>Complete the electrical checks before connecting a transceiver to USB-OTG.</li>
-      </ol>
-      <p>Initial firmware is diagnostic-only. It must not send CAT commands or activate PTT, CW, RTS, or DTR during device discovery.</p>
     </section>
 
     <section class="panel">

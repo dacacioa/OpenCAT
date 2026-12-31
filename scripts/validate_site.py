@@ -43,6 +43,11 @@ def main() -> int:
             fail("Every listed radio must be explicitly marked Not hardware validated")
         if "Hardware validation: none." not in content:
             fail("The radio section must state that no hardware validation has occurred")
+        firmware_section = content.find('id="install-heading"')
+        installation_guide = content.find("<h2>Installation guide</h2>")
+        project_information = content.find('aria-label="Project information"')
+        if not (0 <= firmware_section < installation_guide < project_information):
+            fail("The installation guide must appear directly after the firmware installer")
 
     manifests = sorted((WEB / "manifests").glob("*.json")) if (WEB / "manifests").exists() else []
     for path in manifests:
