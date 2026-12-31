@@ -1,0 +1,15 @@
+menu "OpenCAT application"
+
+choice OPENCAT_APPLICATION_MODE
+    prompt "Application image"
+    default OPENCAT_APP_DIAGNOSTICS
+
+config OPENCAT_APP_DIAGNOSTICS
+    bool "Passive USB diagnostics"
+
+config OPENCAT_APP_BRIDGE
+    bool "OpenCAT bridge runtime"
+
+endchoice
+
+endmenu

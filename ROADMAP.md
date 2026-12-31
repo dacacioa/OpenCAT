@@ -40,8 +40,11 @@
    - [ ] Validate QMX USB identity, serial settings, and read-only responses with hardware.
 2. BLE Nordic UART Service bridge and HaLo compatibility validation.
    - [x] Add an ESP-IDF NUS component with standard UUIDs, bounded RX, MTU-aware notifications, and start/stop lifecycle.
-   - [ ] Connect NUS to the CAT router and USB serial lifecycle in bridge build mode.
+   - [x] Add an explicit Kconfig application choice while preserving passive diagnostics as the default.
+   - [x] Add manually configured bridge byte-pump entry point with probing disabled.
+   - [ ] Connect NUS to CAT router ownership and the running TCP service.
    - [ ] Review pairing/encryption policy and validate HaLo on hardware.
+   - [ ] Validate NUS interoperability with HaLo on hardware.
 3. Icom CI-V and CP210x support.
    - [x] Add a host simulator for read-only CI-V frequency and mode queries with configurable addresses.
    - [x] Test packed BCD frequency bytes, binary framing, fragmentation, and address filtering.
