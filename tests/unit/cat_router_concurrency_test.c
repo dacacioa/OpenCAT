@@ -83,6 +83,8 @@ int main(void)
     opencat_cat_router_t router;
     pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
     test_context_t context = {.router = &router};
+    atomic_init(&context.bytes_read, 0U);
+    atomic_init(&context.failed, false);
     opencat_cat_router_init(&router);
     assert(!opencat_cat_router_set_synchronizer(&router, lock_router, NULL, &mutex));
     assert(opencat_cat_router_set_synchronizer(&router, lock_router, unlock_router, &mutex));
