@@ -42,6 +42,7 @@
    - [x] Add an ESP-IDF NUS component with standard UUIDs, bounded RX, MTU-aware notifications, and start/stop lifecycle.
    - [x] Add an explicit Kconfig application choice while preserving passive diagnostics as the default.
    - [x] Add a manually configured NUS-to-USB-serial byte pump with radio I/O disabled by default.
+   - [x] Add a separate CI build configuration that compiles the bridge radio path without flashing hardware.
    - [ ] Connect NUS to CAT router ownership and the running TCP service.
    - [ ] Review pairing/encryption policy and validate HaLo on hardware.
    - [ ] Validate NUS interoperability with HaLo on hardware.
@@ -53,6 +54,7 @@
 4. Additional profiles, detection, and USB serial drivers.
 5. Wi-Fi, raw CAT TCP, and local configuration.
    - [x] Add ESP-IDF raw CAT and read-only rigctld TCP service components with loopback-only defaults.
+   - [x] Add embedded HTTP status/configuration service and NVS-backed settings validation.
    - [ ] Connect the TCP services to a running radio backend and configurable Wi-Fi mode.
    - [ ] Add embedded configuration UI and authentication policy.
 6. A documented rigctld-compatible subset.

@@ -50,8 +50,7 @@ static esp_err_t read_config(opencat_config_t *config)
     size_t length = sizeof(*config);
     error = nvs_get_blob(handle, CONFIG_KEY, config, &length);
     nvs_close(handle);
-    if (error == ESP_ERR_NVS_NOT_FOUND || length != sizeof(*config) ||
-        !opencat_config_validate(config)) {
+    if (error != ESP_OK || length != sizeof(*config) || !opencat_config_validate(config)) {
         opencat_config_defaults(config);
         return ESP_OK;
     }
@@ -179,12 +178,20 @@ static esp_err_t config_put(httpd_req_t *request)
     valid = valid && cJSON_IsNumber(baud) && cJSON_IsNumber(tcp) && cJSON_IsNumber(rig) &&
             cJSON_IsBool(station) && cJSON_IsBool(access_point);
     if (valid) {
-        config.baud_rate = (uint32_t)baud->valuedouble;
-        config.tcp_port = (uint16_t)tcp->valuedouble;
-        config.rigctld_port = (uint16_t)rig->valuedouble;
-        config.wifi_station_enabled = cJSON_IsTrue(station);
-        config.wifi_access_point_enabled = cJSON_IsTrue(access_point);
-        valid = opencat_config_validate(&config);
+        valid = baud->valuedouble >= 300.0 && baud->valuedouble <= 3000000.0 &&
+                tcp->valuedouble >= 1.0 && tcp->valuedouble <= 65535.0 &&
+                rig->valuedouble >= 1.0 && rig->valuedouble <= 65535.0 &&
+                baud->valuedouble == (double)(uint32_t)baud->valuedouble &&
+                tcp->valuedouble == (double)(uint16_t)tcp->valuedouble &&
+                rig->valuedouble == (double)(uint16_t)rig->valuedouble;
+        if (valid) {
+            config.baud_rate = (uint32_t)baud->valuedouble;
+            config.tcp_port = (uint16_t)tcp->valuedouble;
+            config.rigctld_port = (uint16_t)rig->valuedouble;
+            config.wifi_station_enabled = cJSON_IsTrue(station);
+            config.wifi_access_point_enabled = cJSON_IsTrue(access_point);
+            valid = opencat_config_validate(&config);
+        }
     }
     cJSON_Delete(root);
     if (!valid) {
@@ -256,6 +263,13 @@ esp_err_t opencat_config_server_start(opencat_config_server_t *server,
         }
     }
     return ESP_OK;
+}
+
+void opencat_config_server_init(opencat_config_server_t *server)
+{
+    if (server != NULL) {
+        memset(server, 0, sizeof(*server));
+    }
 }
 
 esp_err_t opencat_config_server_stop(opencat_config_server_t *server)
