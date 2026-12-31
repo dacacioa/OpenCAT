@@ -11,6 +11,22 @@ int main(void)
     opencat_config_defaults(&config);
     assert(opencat_config_validate(&config));
     assert(config.tcp_port == 5000 && config.rigctld_port == 4532);
+    assert(config.usb_driver == OPENCAT_CONFIG_USB_DRIVER_AUTO);
+    assert(config.data_bits == 8U && config.stop_bits == 1U && config.parity == 0U);
+
+    config.usb_vendor_id = 0x10C4U;
+    assert(!opencat_config_validate(&config));
+    config.usb_product_id = 0xEA60U;
+    assert(opencat_config_validate(&config));
+    config.usb_interface = 16U;
+    assert(!opencat_config_validate(&config));
+    config.usb_interface = 0U;
+    config.usb_driver = OPENCAT_CONFIG_USB_DRIVER_CH34X + 1U;
+    assert(!opencat_config_validate(&config));
+    opencat_config_defaults(&config);
+    strcpy(config.radio_profile, "unregistered-radio");
+    assert(!opencat_config_validate(&config));
+    opencat_config_defaults(&config);
 
     config.wifi_station_enabled = true;
     assert(!opencat_config_validate(&config));

@@ -1,10 +1,16 @@
 #include "esp_err.h"
 #include "esp_log.h"
+#include "esp_random.h"
+#include <stdio.h>
+#include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "opencat_ble_nus.h"
 #include "cat_router.h"
 #include "cat_tcp_service.h"
+#include "config_server.h"
+#include "nvs_flash.h"
+#include "wifi_service.h"
 #include "usb/usb_host.h"
 #include "usb_serial.h"
 
@@ -12,6 +18,61 @@ static const char *TAG = "opencat_bridge";
 static opencat_cat_router_t cat_router;
 static opencat_cat_tcp_service_t raw_cat_service;
 static portMUX_TYPE cat_router_mux = portMUX_INITIALIZER_UNLOCKED;
+static opencat_config_t bridge_config;
+static opencat_wifi_service_t wifi_service = OPENCAT_WIFI_SERVICE_INITIALIZER;
+static opencat_config_server_t config_server;
+static char config_token[OPENCAT_CONFIG_AUTH_TOKEN_MAX + 1U];
+
+static void generate_setup_secrets(opencat_config_t *config)
+{
+    uint8_t random_bytes[16];
+    esp_fill_random(random_bytes, sizeof(random_bytes));
+    (void)snprintf(config->wifi_ssid, sizeof(config->wifi_ssid), "OpenCAT-Setup");
+    (void)snprintf(config->wifi_password, sizeof(config->wifi_password),
+                   "OC-%02x%02x%02x%02x%02x%02x", (unsigned)random_bytes[0],
+                   (unsigned)random_bytes[1], (unsigned)random_bytes[2],
+                   (unsigned)random_bytes[3], (unsigned)random_bytes[4],
+                   (unsigned)random_bytes[5]);
+    for (size_t index = 0; index < sizeof(random_bytes); ++index) {
+        (void)snprintf(&config_token[index * 2U], 3U, "%02x", (unsigned)random_bytes[index]);
+    }
+    config->wifi_station_enabled = 0U;
+    config->wifi_access_point_enabled = 1U;
+    memset(random_bytes, 0, sizeof(random_bytes));
+}
+
+static esp_err_t start_local_setup(void)
+{
+    if (bridge_config.wifi_station_enabled == 0U &&
+        bridge_config.wifi_access_point_enabled == 0U) {
+        generate_setup_secrets(&bridge_config);
+        ESP_LOGW(TAG, "First-run setup AP credentials (read locally over USB-UART): SSID=%s password=%s",
+                 bridge_config.wifi_ssid, bridge_config.wifi_password);
+    } else {
+        uint8_t random_bytes[16];
+        esp_fill_random(random_bytes, sizeof(random_bytes));
+        for (size_t index = 0; index < sizeof(random_bytes); ++index) {
+            (void)snprintf(&config_token[index * 2U], 3U, "%02x", (unsigned)random_bytes[index]);
+        }
+        memset(random_bytes, 0, sizeof(random_bytes));
+    }
+
+    esp_err_t error = opencat_wifi_service_start(&wifi_service, &bridge_config);
+    if (error != ESP_OK) {
+        ESP_LOGE(TAG, "Could not start local configuration network: %s", esp_err_to_name(error));
+        return error;
+    }
+    opencat_config_server_init(&config_server);
+    error = opencat_config_server_start(&config_server, config_token);
+    if (error != ESP_OK) {
+        ESP_LOGE(TAG, "Could not start local configuration page: %s", esp_err_to_name(error));
+        (void)opencat_wifi_service_stop(&wifi_service);
+        return error;
+    }
+    ESP_LOGI(TAG, "Configuration page is available on the configured local network");
+    ESP_LOGI(TAG, "Temporary configuration bearer token (read locally over USB-UART): %s", config_token);
+    return ESP_OK;
+}
 
 static void cat_router_lock(void *context)
 {
@@ -156,7 +217,13 @@ static void byte_bridge_task(void *argument)
 
 static esp_err_t start_radio_serial(void)
 {
-    if (CONFIG_OPENCAT_BRIDGE_USB_VID == 0 || CONFIG_OPENCAT_BRIDGE_USB_PID == 0) {
+    const uint16_t vendor_id = bridge_config.usb_vendor_id != 0U
+                                   ? bridge_config.usb_vendor_id
+                                   : CONFIG_OPENCAT_BRIDGE_USB_VID;
+    const uint16_t product_id = bridge_config.usb_product_id != 0U
+                                    ? bridge_config.usb_product_id
+                                    : CONFIG_OPENCAT_BRIDGE_USB_PID;
+    if (vendor_id == 0 || product_id == 0) {
         ESP_LOGE(TAG, "Radio USB VID and PID must be explicitly configured");
         return ESP_ERR_INVALID_ARG;
     }
@@ -178,33 +245,40 @@ static esp_err_t start_radio_serial(void)
         return error;
     }
     opencat_usb_serial_driver_t driver = OPENCAT_USB_SERIAL_CDC_ACM;
-#if CONFIG_OPENCAT_BRIDGE_USB_AUTO
-    const opencat_usb_serial_selection_t selection = opencat_usb_serial_auto_select(
-        CONFIG_OPENCAT_BRIDGE_USB_VID, CONFIG_OPENCAT_BRIDGE_USB_PID, 0U, 0U);
-    if (selection.result != OPENCAT_USB_SERIAL_SELECT_SELECTED) {
-        ESP_LOGE(TAG, "Automatic USB serial driver selection failed; choose a driver explicitly");
-        return ESP_ERR_NOT_SUPPORTED;
-    }
-    driver = selection.driver;
-#elif CONFIG_OPENCAT_BRIDGE_USB_CP210X
-    driver = OPENCAT_USB_SERIAL_CP210X;
+    if (bridge_config.usb_driver != OPENCAT_CONFIG_USB_DRIVER_AUTO) {
+        driver = (opencat_usb_serial_driver_t)(bridge_config.usb_driver - 1U);
+    } else {
+        const opencat_usb_serial_selection_t selection = opencat_usb_serial_auto_select(
+            vendor_id, product_id, 0U, 0U);
+        if (selection.result == OPENCAT_USB_SERIAL_SELECT_SELECTED) {
+            driver = selection.driver;
+        } else {
+#if CONFIG_OPENCAT_BRIDGE_USB_CP210X
+            driver = OPENCAT_USB_SERIAL_CP210X;
 #elif CONFIG_OPENCAT_BRIDGE_USB_FTDI
-    driver = OPENCAT_USB_SERIAL_FTDI;
+            driver = OPENCAT_USB_SERIAL_FTDI;
 #elif CONFIG_OPENCAT_BRIDGE_USB_CH34X
-    driver = OPENCAT_USB_SERIAL_CH34X;
+            driver = OPENCAT_USB_SERIAL_CH34X;
+#elif CONFIG_OPENCAT_BRIDGE_USB_CDC
+            driver = OPENCAT_USB_SERIAL_CDC_ACM;
+#else
+            ESP_LOGE(TAG, "Saved USB IDs do not identify a supported chipset; choose a driver explicitly");
+            return ESP_ERR_NOT_SUPPORTED;
 #endif
+        }
+    }
     const opencat_usb_serial_config_t serial_config = {
         .driver = driver,
-        .vendor_id = CONFIG_OPENCAT_BRIDGE_USB_VID,
-        .product_id = CONFIG_OPENCAT_BRIDGE_USB_PID,
+        .vendor_id = vendor_id,
+        .product_id = product_id,
         .device_address = CONFIG_OPENCAT_BRIDGE_USB_ADDRESS,
-        .interface_index = CONFIG_OPENCAT_BRIDGE_USB_INTERFACE,
+        .interface_index = bridge_config.usb_interface,
         .connection_timeout_ms = 1000,
         .line = {
-            .baud_rate = CONFIG_OPENCAT_BRIDGE_BAUD_RATE,
-            .data_bits = CONFIG_OPENCAT_BRIDGE_DATA_BITS,
-            .stop_bits = CONFIG_OPENCAT_BRIDGE_STOP_BITS,
-            .parity = CONFIG_OPENCAT_BRIDGE_PARITY,
+            .baud_rate = bridge_config.baud_rate,
+            .data_bits = bridge_config.data_bits,
+            .stop_bits = bridge_config.stop_bits,
+            .parity = bridge_config.parity,
         },
     };
     error = opencat_usb_serial_open(&serial_config, &radio_serial);
@@ -218,10 +292,24 @@ static esp_err_t start_radio_serial(void)
 
 void app_main(void)
 {
+    esp_err_t error = nvs_flash_init();
+    if (error != ESP_OK) {
+        ESP_LOGE(TAG, "Could not initialize NVS: %s", esp_err_to_name(error));
+        return;
+    }
+    error = opencat_config_load(&bridge_config);
+    if (error != ESP_OK) {
+        ESP_LOGE(TAG, "Could not load saved configuration: %s", esp_err_to_name(error));
+        return;
+    }
+    error = start_local_setup();
+    if (error != ESP_OK) {
+        ESP_LOGW(TAG, "BLE CAT can start, but local configuration is unavailable");
+    }
     ESP_LOGW(TAG, "Bridge mode selected; transparent CAT can carry commands that cause radio transmission");
     ESP_LOGW(TAG, "The board USB VBUS circuitry and radio compatibility are not hardware validated");
 
-    esp_err_t error = opencat_ble_nus_start();
+    error = opencat_ble_nus_start();
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "Could not start BLE NUS: %s", esp_err_to_name(error));
         return;

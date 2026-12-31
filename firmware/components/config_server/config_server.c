@@ -47,6 +47,14 @@ static esp_err_t read_config(opencat_config_t *config)
     return error;
 }
 
+esp_err_t opencat_config_load(opencat_config_t *config)
+{
+    if (config == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    return read_config(config);
+}
+
 static esp_err_t write_config(const opencat_config_t *config)
 {
     nvs_handle_t handle;
@@ -110,6 +118,13 @@ static esp_err_t config_get(httpd_req_t *request)
     cJSON_AddStringToObject(root, "wifiPassword", "");
     cJSON_AddStringToObject(root, "radioProfile", config.radio_profile);
     cJSON_AddNumberToObject(root, "baudRate", config.baud_rate);
+    cJSON_AddNumberToObject(root, "usbVendorId", config.usb_vendor_id);
+    cJSON_AddNumberToObject(root, "usbProductId", config.usb_product_id);
+    cJSON_AddNumberToObject(root, "usbInterface", config.usb_interface);
+    cJSON_AddNumberToObject(root, "usbDriver", config.usb_driver);
+    cJSON_AddNumberToObject(root, "dataBits", config.data_bits);
+    cJSON_AddNumberToObject(root, "stopBits", config.stop_bits);
+    cJSON_AddNumberToObject(root, "parity", config.parity);
     cJSON_AddNumberToObject(root, "tcpPort", config.tcp_port);
     cJSON_AddNumberToObject(root, "rigctldPort", config.rigctld_port);
     cJSON_AddBoolToObject(root, "wifiStationEnabled", config.wifi_station_enabled);
@@ -169,17 +184,42 @@ static esp_err_t config_put(httpd_req_t *request)
                                           password->valuestring));
     }
     cJSON *baud = cJSON_GetObjectItemCaseSensitive(root, "baudRate");
+    cJSON *usb_vendor = cJSON_GetObjectItemCaseSensitive(root, "usbVendorId");
+    cJSON *usb_product = cJSON_GetObjectItemCaseSensitive(root, "usbProductId");
+    cJSON *usb_interface = cJSON_GetObjectItemCaseSensitive(root, "usbInterface");
+    cJSON *usb_driver = cJSON_GetObjectItemCaseSensitive(root, "usbDriver");
+    cJSON *data_bits = cJSON_GetObjectItemCaseSensitive(root, "dataBits");
+    cJSON *stop_bits = cJSON_GetObjectItemCaseSensitive(root, "stopBits");
+    cJSON *parity = cJSON_GetObjectItemCaseSensitive(root, "parity");
     cJSON *tcp = cJSON_GetObjectItemCaseSensitive(root, "tcpPort");
     cJSON *rig = cJSON_GetObjectItemCaseSensitive(root, "rigctldPort");
     cJSON *station = cJSON_GetObjectItemCaseSensitive(root, "wifiStationEnabled");
     cJSON *access_point = cJSON_GetObjectItemCaseSensitive(root, "wifiAccessPointEnabled");
-    valid = valid && cJSON_IsNumber(baud) && cJSON_IsNumber(tcp) && cJSON_IsNumber(rig) &&
+    valid = valid && cJSON_IsNumber(baud) && cJSON_IsNumber(usb_vendor) &&
+            cJSON_IsNumber(usb_product) && cJSON_IsNumber(usb_interface) &&
+            cJSON_IsNumber(usb_driver) && cJSON_IsNumber(data_bits) &&
+            cJSON_IsNumber(stop_bits) && cJSON_IsNumber(parity) &&
+            cJSON_IsNumber(tcp) && cJSON_IsNumber(rig) &&
             cJSON_IsBool(station) && cJSON_IsBool(access_point);
     valid = valid && opencat_config_number_valid(baud->valuedouble, 300U, 3000000U) &&
+            opencat_config_number_valid(usb_vendor->valuedouble, 0U, UINT16_MAX) &&
+            opencat_config_number_valid(usb_product->valuedouble, 0U, UINT16_MAX) &&
+            opencat_config_number_valid(usb_interface->valuedouble, 0U, 15U) &&
+            opencat_config_number_valid(usb_driver->valuedouble, 0U, 4U) &&
+            opencat_config_number_valid(data_bits->valuedouble, 5U, 8U) &&
+            opencat_config_number_valid(stop_bits->valuedouble, 1U, 2U) &&
+            opencat_config_number_valid(parity->valuedouble, 0U, 2U) &&
             opencat_config_number_valid(tcp->valuedouble, 1U, UINT16_MAX) &&
             opencat_config_number_valid(rig->valuedouble, 1U, UINT16_MAX);
     if (valid) {
         config.baud_rate = (uint32_t)baud->valuedouble;
+        config.usb_vendor_id = (uint16_t)usb_vendor->valuedouble;
+        config.usb_product_id = (uint16_t)usb_product->valuedouble;
+        config.usb_interface = (uint8_t)usb_interface->valuedouble;
+        config.usb_driver = (uint8_t)usb_driver->valuedouble;
+        config.data_bits = (uint8_t)data_bits->valuedouble;
+        config.stop_bits = (uint8_t)stop_bits->valuedouble;
+        config.parity = (uint8_t)parity->valuedouble;
         config.tcp_port = (uint16_t)tcp->valuedouble;
         config.rigctld_port = (uint16_t)rig->valuedouble;
         config.wifi_station_enabled = cJSON_IsTrue(station);
@@ -232,8 +272,16 @@ static esp_err_t page_get(httpd_req_t *request)
         "<form id=\"config\"><label>Configuration token<input id=\"token\" type=\"password\" autocomplete=\"off\" required></label>"
         "<label>Wi-Fi network name<input id=\"ssid\" maxlength=\"32\"></label>"
         "<label>Wi-Fi password (leave blank to keep current)<input id=\"password\" type=\"password\" maxlength=\"64\" autocomplete=\"new-password\"></label>"
-        "<label>Radio profile<input id=\"profile\" maxlength=\"23\" value=\"auto\"></label>"
+        "<label>Radio profile<select id=\"profile\"><option value=\"auto\">Automatic (passive detection)</option><option value=\"qmx\">QRP Labs QMX</option><option value=\"icom-ic7300\">Icom IC-7300</option><option value=\"manual\">Manual / other radio</option></select></label>"
+        "<p>The current bridge startup still requires USB vendor and product IDs. A matching USB serial chipset does not by itself identify a radio model.</p>"
+        "<label>USB vendor ID (hex, without 0x)<input id=\"vid\" inputmode=\"text\" maxlength=\"4\" placeholder=\"For example: 10c4\"></label>"
+        "<label>USB product ID (hex, without 0x)<input id=\"pid\" inputmode=\"text\" maxlength=\"4\" placeholder=\"For example: ea60\"></label>"
+        "<label>USB serial driver<select id=\"driver\"><option value=\"0\">Automatic from USB identity</option><option value=\"1\">CDC-ACM</option><option value=\"2\">CP210x</option><option value=\"3\">FTDI</option><option value=\"4\">CH340 / CH341</option></select></label>"
+        "<label>USB interface number<input id=\"interface\" type=\"number\" min=\"0\" max=\"15\" value=\"0\"></label>"
         "<label>Serial baud rate<input id=\"baud\" type=\"number\" min=\"300\" max=\"3000000\" value=\"9600\"></label>"
+        "<label>Data bits<select id=\"dataBits\"><option>8</option><option>7</option><option>6</option><option>5</option></select></label>"
+        "<label>Stop bits<select id=\"stopBits\"><option>1</option><option>2</option></select></label>"
+        "<label>Parity<select id=\"parity\"><option value=\"0\">None</option><option value=\"1\">Odd</option><option value=\"2\">Even</option></select></label>"
         "<label>Raw CAT TCP port<input id=\"tcp\" type=\"number\" min=\"1\" max=\"65535\" value=\"5000\"></label>"
         "<label>rigctld TCP port<input id=\"rig\" type=\"number\" min=\"1\" max=\"65535\" value=\"4532\"></label>"
         "<label><input id=\"station\" type=\"checkbox\"> Enable Wi-Fi station mode</label>"
@@ -245,8 +293,8 @@ static esp_err_t page_get(httpd_req_t *request)
         "<button id=\"reset\" type=\"button\">Factory reset</button><output id=\"result\"></output><script>";
     static const char page_script[] =
         "const $=id=>document.getElementById(id);fetch('/api/status').then(r=>r.json()).then(s=>$('status').textContent=`${s.firmware} — USB: ${s.usb}; BLE: ${s.ble}; Radio: ${s.radio}`);"
-        "$('load').onclick=async()=>{const r=await fetch('/api/config',{headers:{'Authorization':'Bearer '+$('token').value}});if(!r.ok){$('result').textContent='Load failed: '+await r.text();return}const c=await r.json();$('ssid').value=c.wifiSsid;$('profile').value=c.radioProfile;$('baud').value=c.baudRate;$('tcp').value=c.tcpPort;$('rig').value=c.rigctldPort;$('station').checked=c.wifiStationEnabled;$('ap').checked=c.wifiAccessPointEnabled;$('password').value='';$('result').textContent='Current configuration loaded. Wi-Fi password remains hidden.'};"
-        "$('config').onsubmit=async e=>{e.preventDefault();const auth={'Authorization':'Bearer '+$('token').value,'Content-Type':'application/json'};const current=await fetch('/api/config',{headers:auth});if(!current.ok){$('result').textContent='Authorization failed.';return}const c=await current.json();c.wifiSsid=$('ssid').value;c.wifiPassword=$('password').value;c.radioProfile=$('profile').value;c.baudRate=Number($('baud').value);c.tcpPort=Number($('tcp').value);c.rigctldPort=Number($('rig').value);c.wifiStationEnabled=$('station').checked;c.wifiAccessPointEnabled=$('ap').checked;const r=await fetch('/api/config',{method:'PUT',headers:auth,body:JSON.stringify(c)});$('result').textContent=r.ok?'Saved. Restart affected services to apply changes.':'Save failed: '+await r.text();if(r.ok)$('password').value=''};"
+        "$('load').onclick=async()=>{const r=await fetch('/api/config',{headers:{'Authorization':'Bearer '+$('token').value}});if(!r.ok){$('result').textContent='Load failed: '+await r.text();return}const c=await r.json();$('ssid').value=c.wifiSsid;$('profile').value=c.radioProfile;$('baud').value=c.baudRate;$('vid').value=c.usbVendorId.toString(16).padStart(4,'0');$('pid').value=c.usbProductId.toString(16).padStart(4,'0');$('driver').value=c.usbDriver;$('interface').value=c.usbInterface;$('dataBits').value=c.dataBits;$('stopBits').value=c.stopBits;$('parity').value=c.parity;$('tcp').value=c.tcpPort;$('rig').value=c.rigctldPort;$('station').checked=c.wifiStationEnabled;$('ap').checked=c.wifiAccessPointEnabled;$('password').value='';$('result').textContent='Current configuration loaded. Wi-Fi password remains hidden.'};"
+        "$('config').onsubmit=async e=>{e.preventDefault();const auth={'Authorization':'Bearer '+$('token').value,'Content-Type':'application/json'};const current=await fetch('/api/config',{headers:auth});if(!current.ok){$('result').textContent='Authorization failed.';return}const c=await current.json();const parseHex=id=>{const v=$(id).value.trim();if(v===''||v==='0000')return 0;if(!/^[0-9a-fA-F]{1,4}$/.test(v))return NaN;return Number.parseInt(v,16)};c.wifiSsid=$('ssid').value;c.wifiPassword=$('password').value;c.radioProfile=$('profile').value;c.baudRate=Number($('baud').value);c.usbVendorId=parseHex('vid');c.usbProductId=parseHex('pid');c.usbDriver=Number($('driver').value);c.usbInterface=Number($('interface').value);c.dataBits=Number($('dataBits').value);c.stopBits=Number($('stopBits').value);c.parity=Number($('parity').value);c.tcpPort=Number($('tcp').value);c.rigctldPort=Number($('rig').value);c.wifiStationEnabled=$('station').checked;c.wifiAccessPointEnabled=$('ap').checked;if(!Number.isInteger(c.usbVendorId)||!Number.isInteger(c.usbProductId)||c.usbVendorId>65535||c.usbProductId>65535){$('result').textContent='USB IDs must be hexadecimal values from 0000 to FFFF.';return}if((c.usbVendorId===0)!==(c.usbProductId===0)){$('result').textContent='Enter both USB IDs or leave both at zero.';return}const r=await fetch('/api/config',{method:'PUT',headers:auth,body:JSON.stringify(c)});$('result').textContent=r.ok?'Saved. Restart the bridge to apply the radio configuration.':'Save failed: '+await r.text();if(r.ok)$('password').value=''};"
         "$('export').onclick=async()=>{const r=await fetch('/api/config/export',{headers:{'Authorization':'Bearer '+$('token').value}});if(!r.ok){$('result').textContent='Export failed: '+await r.text();return}const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='opencat-config.json';a.click();URL.revokeObjectURL(a.href)};"
         "$('import').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>768){$('result').textContent='Import rejected: file exceeds 768 bytes.';e.target.value='';return}try{const c=JSON.parse(await f.text());if(!c||typeof c!=='object'||Array.isArray(c))throw Error('Expected a JSON object');if(!c.wifiPassword)c.wifiPassword='';const r=await fetch('/api/config/import',{method:'PUT',headers:{'Authorization':'Bearer '+$('token').value,'Content-Type':'application/json'},body:JSON.stringify(c)});$('result').textContent=r.ok?'Configuration imported.':'Import rejected: '+await r.text()}catch(err){$('result').textContent='Import rejected: invalid JSON.'}e.target.value=''};"
         "$('reset').onclick=async()=>{if(!confirm('Reset OpenCAT configuration to factory defaults?'))return;const r=await fetch('/api/config',{method:'DELETE',headers:{'Authorization':'Bearer '+$('token').value}});$('result').textContent=r.ok?'Factory defaults saved.':'Reset failed: '+await r.text()};</script></html>";

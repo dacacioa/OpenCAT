@@ -29,6 +29,14 @@ class ConfigServerContractTests(unittest.TestCase):
     def test_page_uses_text_content_instead_of_html_injection_sink(self):
         self.assertIn("textContent=", SERVER_SOURCE)
         self.assertNotIn("innerHTML", SERVER_SOURCE)
+
+    def test_radio_setup_exposes_saved_profile_and_serial_fields(self):
+        for field in ("usbVendorId", "usbProductId", "usbInterface", "usbDriver",
+                      "dataBits", "stopBits", "parity"):
+            self.assertIn(f'"{field}"', SERVER_SOURCE)
+        self.assertIn('option value=\\"qmx\\"', SERVER_SOURCE)
+        self.assertIn('option value=\\"icom-ic7300\\"', SERVER_SOURCE)
+        self.assertIn("Restart the bridge to apply the radio configuration.", SERVER_SOURCE)
         self.assertIn("Load current configuration", SERVER_SOURCE)
         self.assertIn("headers:{'Authorization':'Bearer '+$('token').value}", SERVER_SOURCE)
 

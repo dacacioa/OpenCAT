@@ -3,9 +3,21 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "esp_netif_ip_addr.h"
 #include "esp_wifi.h"
 
 static const char *TAG = "opencat_wifi";
+
+static void ip_event_handler(void *argument, esp_event_base_t event_base,
+                             int32_t event_id, void *event_data)
+{
+    (void)argument;
+    if (event_base != IP_EVENT || event_id != IP_EVENT_STA_GOT_IP || event_data == NULL) {
+        return;
+    }
+    const ip_event_got_ip_t *event = event_data;
+    ESP_LOGI(TAG, "Station configuration page address: http://" IPSTR "/", IP2STR(&event->ip_info.ip));
+}
 
 static void wifi_event_handler(void *argument, esp_event_base_t event_base,
                                int32_t event_id, void *event_data)
@@ -144,6 +156,16 @@ esp_err_t opencat_wifi_service_start(opencat_wifi_service_t *service,
     }
     service->wifi_handler_registered = true;
 
+    if (policy == OPENCAT_WIFI_POLICY_STATION) {
+        error = esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP,
+                                                     ip_event_handler, service,
+                                                     &service->ip_event_instance);
+        if (error != ESP_OK) {
+            goto fail;
+        }
+        service->ip_handler_registered = true;
+    }
+
     wifi_config_t wifi_config = {0};
     if (policy == OPENCAT_WIFI_POLICY_STATION) {
         memcpy(wifi_config.sta.ssid, config->wifi_ssid, strnlen(config->wifi_ssid, sizeof(config->wifi_ssid)));
@@ -180,6 +202,9 @@ esp_err_t opencat_wifi_service_start(opencat_wifi_service_t *service,
     service->wifi_started = true;
     ESP_LOGI(TAG, "Wi-Fi service started in %s mode",
              policy == OPENCAT_WIFI_POLICY_STATION ? "station" : "access point");
+    if (policy == OPENCAT_WIFI_POLICY_ACCESS_POINT) {
+        ESP_LOGI(TAG, "Configuration page address: http://192.168.4.1/");
+    }
     return ESP_OK;
 
 fail:

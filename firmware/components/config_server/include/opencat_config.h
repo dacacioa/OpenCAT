@@ -10,14 +10,29 @@
 #define OPENCAT_CONFIG_AUTH_TOKEN_MAX 120U
 #define OPENCAT_CONFIG_HTTP_BODY_MAX 768U
 
+typedef enum {
+    OPENCAT_CONFIG_USB_DRIVER_AUTO = 0,
+    OPENCAT_CONFIG_USB_DRIVER_CDC_ACM = 1,
+    OPENCAT_CONFIG_USB_DRIVER_CP210X = 2,
+    OPENCAT_CONFIG_USB_DRIVER_FTDI = 3,
+    OPENCAT_CONFIG_USB_DRIVER_CH34X = 4,
+} opencat_config_usb_driver_t;
+
 typedef struct {
     uint32_t version;
     char wifi_ssid[OPENCAT_CONFIG_SSID_CAPACITY];
     char wifi_password[OPENCAT_CONFIG_PASSWORD_CAPACITY];
     char radio_profile[OPENCAT_CONFIG_PROFILE_CAPACITY];
     uint32_t baud_rate;
+    uint16_t usb_vendor_id;
+    uint16_t usb_product_id;
     uint16_t tcp_port;
     uint16_t rigctld_port;
+    uint8_t usb_interface;
+    uint8_t usb_driver;
+    uint8_t data_bits;
+    uint8_t stop_bits;
+    uint8_t parity;
     uint8_t wifi_station_enabled;
     uint8_t wifi_access_point_enabled;
 } opencat_config_t;

@@ -2,7 +2,13 @@
 
 #include <string.h>
 
-#define OPENCAT_CONFIG_VERSION 1U
+#define OPENCAT_CONFIG_VERSION 2U
+
+static bool supported_radio_profile(const char *profile)
+{
+    return strcmp(profile, "auto") == 0 || strcmp(profile, "qmx") == 0 ||
+           strcmp(profile, "icom-ic7300") == 0 || strcmp(profile, "manual") == 0;
+}
 
 void opencat_config_defaults(opencat_config_t *config)
 {
@@ -13,6 +19,10 @@ void opencat_config_defaults(opencat_config_t *config)
     config->version = OPENCAT_CONFIG_VERSION;
     (void)strcpy(config->radio_profile, "auto");
     config->baud_rate = 9600;
+    config->usb_driver = OPENCAT_CONFIG_USB_DRIVER_AUTO;
+    config->data_bits = 8U;
+    config->stop_bits = 1U;
+    config->parity = 0U;
     config->tcp_port = 5000;
     config->rigctld_port = 4532;
 }
@@ -23,12 +33,25 @@ bool opencat_config_validate(const opencat_config_t *config)
         config->baud_rate < 300U || config->baud_rate > 3000000U ||
         config->tcp_port == 0U || config->rigctld_port == 0U ||
         config->tcp_port == config->rigctld_port ||
+        config->usb_driver > OPENCAT_CONFIG_USB_DRIVER_CH34X ||
+        config->usb_interface > 15U || config->data_bits < 5U || config->data_bits > 8U ||
+        (config->stop_bits != 1U && config->stop_bits != 2U) || config->parity > 2U ||
         config->wifi_station_enabled > 1U || config->wifi_access_point_enabled > 1U) {
+        return false;
+    }
+    if ((config->usb_vendor_id == 0U) != (config->usb_product_id == 0U)) {
+        return false;
+    }
+    if (config->usb_vendor_id == 0U &&
+        config->usb_driver != OPENCAT_CONFIG_USB_DRIVER_AUTO) {
         return false;
     }
     if (strnlen(config->wifi_ssid, sizeof(config->wifi_ssid)) >= sizeof(config->wifi_ssid) ||
         strnlen(config->wifi_password, sizeof(config->wifi_password)) >= sizeof(config->wifi_password) ||
         strnlen(config->radio_profile, sizeof(config->radio_profile)) >= sizeof(config->radio_profile)) {
+        return false;
+    }
+    if (!supported_radio_profile(config->radio_profile)) {
         return false;
     }
     if (config->wifi_station_enabled && config->wifi_ssid[0] == '\0') {

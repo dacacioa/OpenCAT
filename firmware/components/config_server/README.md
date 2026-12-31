@@ -20,12 +20,21 @@ Routes:
 
 The caller supplies a non-empty bearer token whose storage lifetime must
 outlive the HTTP server. The component never logs credentials. It validates
-SSID/password lengths, baud rate, radio profile text, and distinct nonzero CAT
-ports before storing a versioned NVS blob. The app is responsible for making
-the server reachable only on a trusted local network or isolated setup AP;
-the HTTP server does not configure Wi-Fi or firewall policy.
+SSID/password lengths, radio profile, USB identity, driver, interface, serial
+framing, baud rate, and distinct nonzero CAT ports before storing a versioned
+NVS blob. The bridge runtime loads these values at startup. Existing version 1
+configuration blobs are rejected and replaced by factory defaults because the
+radio settings schema changed.
 
-The included HTML is a minimal status/setup landing page. Firmware updates,
-Wi-Fi provisioning UI, and persistent backup encryption remain future work.
-Exports never contain the stored Wi-Fi password. NVS encryption depends on the device's flash-encryption and NVS
-encryption configuration and is not enabled by this component.
+The included HTML is a minimal status/setup page with QMX, IC-7300, and manual
+profile choices. The bridge starts an isolated WPA2 setup AP on first boot when
+no Wi-Fi mode has been saved. Its random AP password and bearer token are
+printed to the local USB-UART diagnostic console; the user can then join the AP
+and open `http://192.168.4.1/`. This first-run credential handoff is intended
+for a physically local setup session. The bridge currently still requires USB
+VID/PID and serial interface settings to be entered manually; passive radio
+evidence is not yet connected to runtime serial opening. Firmware updates,
+automatic radio enumeration, and persistent backup encryption remain future
+work. Exports never contain the stored Wi-Fi password. NVS encryption depends
+on the device's flash-encryption and NVS encryption configuration and is not
+enabled by this component.
