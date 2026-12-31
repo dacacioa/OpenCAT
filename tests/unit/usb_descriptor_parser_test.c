@@ -53,6 +53,12 @@ static void test_valid_cdc_configuration(void)
     assert(summary.endpoint_count == 3);
     assert(summary.cdc_communication_interface_count == 1);
     assert(summary.cdc_data_interface_count == 1);
+    assert(summary.unique_interface_count == 2);
+    assert(summary.unique_cdc_communication_interface_count == 1);
+    assert(summary.unique_cdc_data_interface_count == 1);
+    assert(summary.first_interface_number == 0);
+    assert(summary.first_cdc_communication_interface == 0);
+    assert(summary.first_cdc_data_interface == 1);
     assert(capture.interfaces == 2);
     assert(capture.endpoints == 3);
     assert(capture.last_interface_number == 1);

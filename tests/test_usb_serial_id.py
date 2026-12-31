@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 USB_SERIAL = ROOT / "firmware" / "components" / "usb_serial"
+USB_PARSER = ROOT / "firmware" / "components" / "usb_descriptor_parser"
 TEST_SOURCE = ROOT / "tests" / "unit" / "usb_serial_id_test.c"
 
 
@@ -18,7 +19,8 @@ class UsbSerialIdTests(unittest.TestCase):
             binary = Path(temporary_directory) / "usb_serial_id_test"
             subprocess.run(
                 [compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic",
-                 f"-I{USB_SERIAL / 'include'}", str(USB_SERIAL / "usb_serial_id.c"),
+                 f"-I{USB_SERIAL / 'include'}", f"-I{USB_PARSER / 'include'}",
+                 str(USB_SERIAL / "usb_serial_id.c"),
                  str(TEST_SOURCE), "-o", str(binary)],
                 check=True, capture_output=True, text=True,
             )

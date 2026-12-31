@@ -74,6 +74,9 @@ opencat_usb_parse_result_t opencat_usb_parse_configuration(
         return OPENCAT_USB_PARSE_MALFORMED;
     }
 
+    bool seen_interfaces[UINT8_MAX + 1U] = {false};
+    bool seen_cdc_communication[UINT8_MAX + 1U] = {false};
+    bool seen_cdc_data[UINT8_MAX + 1U] = {false};
     size_t offset = descriptor_bytes[0];
     while (offset < total_length) {
         const size_t remaining = total_length - offset;
@@ -89,10 +92,41 @@ opencat_usb_parse_result_t opencat_usb_parse_configuration(
                 return OPENCAT_USB_PARSE_MALFORMED;
             }
             summary->interface_count++;
+            const uint8_t interface_number = descriptor[2];
+            if (!seen_interfaces[interface_number]) {
+                seen_interfaces[interface_number] = true;
+                if (summary->unique_interface_count == UINT8_MAX) {
+                    return OPENCAT_USB_PARSE_MALFORMED;
+                }
+                if (summary->unique_interface_count == 0U) {
+                    summary->first_interface_number = interface_number;
+                }
+                summary->unique_interface_count++;
+            }
             if (descriptor[5] == USB_CLASS_COMMUNICATIONS) {
                 summary->cdc_communication_interface_count++;
+                if (!seen_cdc_communication[interface_number]) {
+                    seen_cdc_communication[interface_number] = true;
+                    if (summary->unique_cdc_communication_interface_count == UINT8_MAX) {
+                        return OPENCAT_USB_PARSE_MALFORMED;
+                    }
+                    if (summary->unique_cdc_communication_interface_count == 0U) {
+                        summary->first_cdc_communication_interface = interface_number;
+                    }
+                    summary->unique_cdc_communication_interface_count++;
+                }
             } else if (descriptor[5] == USB_CLASS_CDC_DATA) {
                 summary->cdc_data_interface_count++;
+                if (!seen_cdc_data[interface_number]) {
+                    seen_cdc_data[interface_number] = true;
+                    if (summary->unique_cdc_data_interface_count == UINT8_MAX) {
+                        return OPENCAT_USB_PARSE_MALFORMED;
+                    }
+                    if (summary->unique_cdc_data_interface_count == 0U) {
+                        summary->first_cdc_data_interface = interface_number;
+                    }
+                    summary->unique_cdc_data_interface_count++;
+                }
             }
             emit_interface(descriptor, visitor, visitor_context);
         } else if (descriptor[1] == USB_DESCRIPTOR_TYPE_ENDPOINT) {

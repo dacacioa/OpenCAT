@@ -35,6 +35,40 @@ static void test_conservative_auto_selection(void)
     assert(selection.result == OPENCAT_USB_SERIAL_SELECT_UNKNOWN);
 }
 
+static void test_descriptor_based_interface_selection(void)
+{
+    opencat_usb_descriptor_summary_t summary = {
+        .unique_interface_count = 2U,
+        .unique_cdc_communication_interface_count = 1U,
+        .unique_cdc_data_interface_count = 1U,
+        .first_cdc_communication_interface = 2U,
+        .first_cdc_data_interface = 3U,
+    };
+    opencat_usb_serial_selection_t selection = opencat_usb_serial_auto_select_descriptors(
+        0x1234U, 0x5678U, &summary);
+    assert(selection.result == OPENCAT_USB_SERIAL_SELECT_SELECTED);
+    assert(selection.driver == OPENCAT_USB_SERIAL_CDC_ACM);
+    assert(selection.interface_index == 2U);
+    assert(!selection.interface_selection_required);
+
+    summary.unique_cdc_communication_interface_count = 2U;
+    selection = opencat_usb_serial_auto_select_descriptors(0x1234U, 0x5678U, &summary);
+    assert(selection.result == OPENCAT_USB_SERIAL_SELECT_AMBIGUOUS);
+
+    summary = (opencat_usb_descriptor_summary_t){.unique_interface_count = 1U,
+                                                  .first_interface_number = 4U};
+    selection = opencat_usb_serial_auto_select_descriptors(0x10C4U, 0xEA60U, &summary);
+    assert(selection.result == OPENCAT_USB_SERIAL_SELECT_SELECTED);
+    assert(selection.driver == OPENCAT_USB_SERIAL_CP210X);
+    assert(selection.interface_index == 4U);
+
+    summary.unique_interface_count = 2U;
+    selection = opencat_usb_serial_auto_select_descriptors(0x10C4U, 0xEA60U, &summary);
+    assert(selection.result == OPENCAT_USB_SERIAL_SELECT_AMBIGUOUS);
+    assert(opencat_usb_serial_auto_select_descriptors(0x10C4U, 0xEA60U, NULL).result ==
+           OPENCAT_USB_SERIAL_SELECT_UNKNOWN);
+}
+
 int main(void)
 {
     assert(opencat_usb_serial_id_matches(OPENCAT_USB_SERIAL_CDC_ACM, 0x1234U, 0x5678U));
@@ -53,6 +87,7 @@ int main(void)
     assert(!opencat_usb_serial_id_matches((opencat_usb_serial_driver_t)99, 0x1A86U, 0x7522U));
 
     test_conservative_auto_selection();
+    test_descriptor_based_interface_selection();
 
     puts("OpenCAT USB serial ID tests passed.");
     return 0;

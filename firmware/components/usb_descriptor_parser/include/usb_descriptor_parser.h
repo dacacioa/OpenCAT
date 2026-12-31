@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef enum {
@@ -32,6 +33,12 @@ typedef struct {
     uint8_t endpoint_count;
     uint8_t cdc_communication_interface_count;
     uint8_t cdc_data_interface_count;
+    uint8_t unique_interface_count;
+    uint8_t unique_cdc_communication_interface_count;
+    uint8_t unique_cdc_data_interface_count;
+    uint8_t first_interface_number;
+    uint8_t first_cdc_communication_interface;
+    uint8_t first_cdc_data_interface;
 } opencat_usb_descriptor_summary_t;
 
 typedef void (*opencat_usb_descriptor_visitor_t)(

@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "opencat_ble_nus.h"
 #include "cat_router.h"
@@ -12,7 +14,11 @@
 #include "nvs_flash.h"
 #include "wifi_service.h"
 #include "usb/usb_host.h"
+#include "usb_descriptor_parser.h"
+#include "radio_detection.h"
 #include "usb_serial.h"
+#include "usb_serial_id.h"
+#include "esp_system.h"
 
 static const char *TAG = "opencat_bridge";
 static opencat_cat_router_t cat_router;
@@ -65,7 +71,421 @@ static void cat_router_unlock(void *context)
 }
 
 #if CONFIG_OPENCAT_BRIDGE_RADIO_ENABLED
+static void usb_host_library_task(void *argument);
 static opencat_usb_serial_device_t *radio_serial;
+static SemaphoreHandle_t radio_serial_mutex;
+static QueueHandle_t usb_event_queue;
+static usb_device_handle_t tracked_usb_device;
+static usb_host_client_handle_t bridge_usb_client;
+static TaskHandle_t tcp_service_stop_task;
+static bool tcp_service_started;
+
+typedef struct {
+    usb_host_client_event_t event;
+    uint8_t address;
+    usb_device_handle_t device;
+} usb_bridge_event_t;
+
+typedef struct {
+    bool seen_interfaces[UINT8_MAX + 1U];
+    uint8_t interface_numbers[16];
+    uint8_t interface_count;
+} usb_interface_inventory_t;
+
+static bool radio_is_available(void)
+{
+    if (radio_serial_mutex == NULL ||
+        xSemaphoreTake(radio_serial_mutex, pdMS_TO_TICKS(50)) != pdTRUE) {
+        return false;
+    }
+    const bool available = radio_serial != NULL;
+    xSemaphoreGive(radio_serial_mutex);
+    return available;
+}
+
+static esp_err_t radio_serial_write(const uint8_t *data, size_t length, uint32_t timeout_ms)
+{
+    if (radio_serial_mutex == NULL ||
+        xSemaphoreTake(radio_serial_mutex, pdMS_TO_TICKS(timeout_ms + 50U)) != pdTRUE) {
+        return ESP_ERR_TIMEOUT;
+    }
+    const esp_err_t error = radio_serial != NULL
+                                ? opencat_usb_serial_write(radio_serial, data, length, timeout_ms)
+                                : ESP_ERR_INVALID_STATE;
+    xSemaphoreGive(radio_serial_mutex);
+    return error;
+}
+
+static esp_err_t radio_serial_read(uint8_t *data, size_t capacity, uint32_t timeout_ms,
+                                   size_t *bytes_read)
+{
+    if (radio_serial_mutex == NULL ||
+        xSemaphoreTake(radio_serial_mutex, pdMS_TO_TICKS(timeout_ms + 50U)) != pdTRUE) {
+        return ESP_ERR_TIMEOUT;
+    }
+    const esp_err_t error = radio_serial != NULL
+                                ? opencat_usb_serial_read(radio_serial, data, capacity, timeout_ms,
+                                                          bytes_read)
+                                : ESP_ERR_INVALID_STATE;
+    xSemaphoreGive(radio_serial_mutex);
+    return error;
+}
+
+static void radio_serial_close(void)
+{
+    if (radio_serial_mutex == NULL || xSemaphoreTake(radio_serial_mutex, portMAX_DELAY) != pdTRUE) {
+        return;
+    }
+    if (radio_serial != NULL) {
+        const esp_err_t error = opencat_usb_serial_close(radio_serial);
+        if (error != ESP_OK) {
+            ESP_LOGW(TAG, "USB serial close returned %s", esp_err_to_name(error));
+        }
+        radio_serial = NULL;
+    }
+    xSemaphoreGive(radio_serial_mutex);
+}
+
+static void inventory_descriptor_event(const opencat_usb_descriptor_event_t *event,
+                                       void *context)
+{
+    usb_interface_inventory_t *inventory = context;
+    if (event->kind != OPENCAT_USB_DESCRIPTOR_INTERFACE ||
+        inventory->seen_interfaces[event->interface_number]) {
+        return;
+    }
+    inventory->seen_interfaces[event->interface_number] = true;
+    if (inventory->interface_count < sizeof(inventory->interface_numbers)) {
+        inventory->interface_numbers[inventory->interface_count++] = event->interface_number;
+    }
+}
+
+static void bridge_usb_client_callback(const usb_host_client_event_msg_t *message, void *argument)
+{
+    (void)argument;
+    usb_bridge_event_t event = {.event = message->event};
+    if (message->event == USB_HOST_CLIENT_EVENT_NEW_DEV) {
+        event.address = message->new_dev.address;
+    } else if (message->event == USB_HOST_CLIENT_EVENT_DEV_GONE) {
+        event.device = message->dev_gone.dev_hdl;
+    }
+    if (usb_event_queue == NULL || xQueueSend(usb_event_queue, &event, 0) != pdTRUE) {
+        ESP_LOGE(TAG, "USB event queue is full; event %d was dropped", message->event);
+    }
+}
+
+static bool interface_exists(const usb_interface_inventory_t *inventory, uint8_t interface_number)
+{
+    for (size_t index = 0U; index < inventory->interface_count; ++index) {
+        if (inventory->interface_numbers[index] == interface_number) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static const opencat_radio_profile_t *radio_profile_by_id(const char *profile_id)
+{
+    size_t count = 0U;
+    const opencat_radio_profile_t *profiles = opencat_radio_profiles(&count);
+    for (size_t index = 0U; index < count; ++index) {
+        if (strcmp(profiles[index].profile_id, profile_id) == 0) {
+            return &profiles[index];
+        }
+    }
+    return NULL;
+}
+
+static bool open_resolved_radio(uint8_t address, const usb_device_desc_t *device_descriptor,
+                                const char *manufacturer, const char *product,
+                                const opencat_usb_descriptor_summary_t *summary,
+                                const usb_interface_inventory_t *inventory)
+{
+    const uint16_t vendor_id = device_descriptor->idVendor;
+    const uint16_t product_id = device_descriptor->idProduct;
+    const uint16_t configured_vendor_id = bridge_config.usb_vendor_id != 0U
+                                              ? bridge_config.usb_vendor_id
+                                              : CONFIG_OPENCAT_BRIDGE_USB_VID;
+    const uint16_t configured_product_id = bridge_config.usb_product_id != 0U
+                                               ? bridge_config.usb_product_id
+                                               : CONFIG_OPENCAT_BRIDGE_USB_PID;
+    const bool saved_usb_identity = configured_vendor_id != 0U && configured_product_id != 0U;
+    if (saved_usb_identity && (vendor_id != configured_vendor_id || product_id != configured_product_id)) {
+        ESP_LOGW(TAG, "Connected USB identity differs from saved radio identity; manual confirmation is required");
+        return false;
+    }
+
+    const opencat_radio_observation_t observation = {
+        .usb_vendor_id = vendor_id,
+        .usb_product_id = product_id,
+        .usb_manufacturer = manufacturer,
+        .usb_product = product,
+        .cat_identification = NULL,
+    };
+    const opencat_radio_detection_t detection = opencat_radio_detect(&observation);
+    const bool automatic_profile = strcmp(bridge_config.radio_profile, "auto") == 0;
+    const bool manual_profile = strcmp(bridge_config.radio_profile, "manual") == 0;
+    const opencat_radio_profile_t *profile = NULL;
+    if (automatic_profile) {
+        if (detection.profile != NULL && detection.confidence >= OPENCAT_DETECTION_HIGH) {
+            profile = detection.profile;
+        } else if (!saved_usb_identity) {
+            ESP_LOGW(TAG, "Radio model is unresolved from passive USB descriptors; use the local setup page for manual selection");
+            return false;
+        }
+    } else if (!manual_profile) {
+        profile = radio_profile_by_id(bridge_config.radio_profile);
+        if (profile == NULL) {
+            ESP_LOGE(TAG, "Saved radio profile is not present in the profile registry");
+            return false;
+        }
+        if (detection.profile != NULL && strcmp(detection.profile->profile_id, profile->profile_id) != 0) {
+            ESP_LOGW(TAG, "Selected radio profile conflicts with passive USB product evidence");
+            return false;
+        }
+    } else if (!saved_usb_identity) {
+        ESP_LOGW(TAG, "Manual radio profile requires saved USB VID and PID");
+        return false;
+    }
+
+    opencat_usb_serial_selection_t selection = opencat_usb_serial_auto_select_descriptors(
+        vendor_id, product_id, summary);
+    opencat_usb_serial_driver_t driver = OPENCAT_USB_SERIAL_CDC_ACM;
+    uint8_t interface_index = 0U;
+    if (bridge_config.usb_driver != OPENCAT_CONFIG_USB_DRIVER_AUTO) {
+        driver = (opencat_usb_serial_driver_t)(bridge_config.usb_driver - 1U);
+        interface_index = bridge_config.usb_interface;
+        if (!interface_exists(inventory, interface_index)) {
+            ESP_LOGW(TAG, "Saved serial interface %u is absent from the connected USB device", interface_index);
+            return false;
+        }
+    } else if (selection.result == OPENCAT_USB_SERIAL_SELECT_SELECTED) {
+        driver = selection.driver;
+        interface_index = selection.interface_index;
+    } else {
+        ESP_LOGW(TAG, "USB serial driver or interface is unknown/ambiguous; select both explicitly in local setup");
+        return false;
+    }
+
+    const opencat_usb_serial_config_t serial_config = {
+        .driver = driver,
+        .vendor_id = vendor_id,
+        .product_id = product_id,
+        .device_address = address,
+        .interface_index = interface_index,
+        .connection_timeout_ms = 2000U,
+        .line = {
+            .baud_rate = bridge_config.baud_rate,
+            .data_bits = bridge_config.data_bits,
+            .stop_bits = bridge_config.stop_bits,
+            .parity = bridge_config.parity,
+        },
+    };
+    opencat_usb_serial_device_t *opened = NULL;
+    const esp_err_t error = opencat_usb_serial_open(&serial_config, &opened);
+    if (error != ESP_OK) {
+        ESP_LOGE(TAG, "Could not open resolved USB serial interface: %s", esp_err_to_name(error));
+        return false;
+    }
+    if (xSemaphoreTake(radio_serial_mutex, portMAX_DELAY) != pdTRUE) {
+        (void)opencat_usb_serial_close(opened);
+        return false;
+    }
+    radio_serial = opened;
+    xSemaphoreGive(radio_serial_mutex);
+
+    if (profile != NULL) {
+        ESP_LOGI(TAG, "Detected radio profile %s (%s %s), confidence=%s, USB driver=%u interface=%u",
+                 profile->profile_id, profile->manufacturer, profile->model,
+                 opencat_detection_confidence_name(detection.confidence), (unsigned)driver,
+                 interface_index);
+    } else {
+        ESP_LOGW(TAG, "Radio model remains unresolved; applying the saved manual USB serial configuration");
+    }
+    return true;
+}
+
+static void stop_raw_cat_service(void)
+{
+    if (!tcp_service_started) {
+        return;
+    }
+    opencat_cat_tcp_service_stop(&raw_cat_service);
+    while (raw_cat_service.task != NULL) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    tcp_service_started = false;
+}
+
+static void start_raw_cat_service(void)
+{
+    if (tcp_service_started) {
+        return;
+    }
+    if (opencat_cat_tcp_service_init(&raw_cat_service, OPENCAT_TCP_PROTOCOL_RAW_CAT,
+                                     &cat_router, NULL, NULL) != 0) {
+        ESP_LOGE(TAG, "Could not initialize raw CAT TCP service");
+        return;
+    }
+    raw_cat_service.port = bridge_config.tcp_port;
+    if (opencat_cat_tcp_service_start(&raw_cat_service) != 0) {
+        ESP_LOGW(TAG, "Raw CAT TCP service could not start");
+        return;
+    }
+    tcp_service_started = true;
+    ESP_LOGI(TAG, "Loopback-only raw CAT TCP service is ready on port %u", raw_cat_service.port);
+}
+
+static void usb_host_client_events_task(void *argument)
+{
+    usb_host_client_handle_t client = (usb_host_client_handle_t)argument;
+    while (true) {
+        const esp_err_t error = usb_host_client_handle_events(client, portMAX_DELAY);
+        if (error != ESP_OK) {
+            ESP_LOGE(TAG, "USB client event handling failed: %s", esp_err_to_name(error));
+        }
+    }
+}
+
+static void inspect_and_resolve_device(uint8_t address)
+{
+    if (tracked_usb_device != NULL) {
+        ESP_LOGW(TAG, "One USB device is already tracked; ignoring address %u", address);
+        return;
+    }
+    usb_device_handle_t device = NULL;
+    esp_err_t error = usb_host_device_open(bridge_usb_client, address, &device);
+    if (error != ESP_OK) {
+        ESP_LOGW(TAG, "Could not open USB address %u: %s", address, esp_err_to_name(error));
+        return;
+    }
+    const usb_device_desc_t *descriptor = NULL;
+    error = usb_host_get_device_descriptor(device, &descriptor);
+    if (error != ESP_OK || descriptor == NULL) {
+        ESP_LOGW(TAG, "Could not inspect USB address %u: %s", address, esp_err_to_name(error));
+        (void)usb_host_device_close(bridge_usb_client, device);
+        return;
+    }
+    char manufacturer[64] = "";
+    char product[64] = "";
+    usb_device_info_t info = {0};
+    if (usb_host_device_info(device, &info) == ESP_OK) {
+        if (info.str_desc_manufacturer != NULL) {
+            const uint8_t *bytes = info.str_desc_manufacturer->val;
+            (void)opencat_usb_string_descriptor_to_ascii(bytes, bytes[0], manufacturer,
+                                                         sizeof(manufacturer));
+        }
+        if (info.str_desc_product != NULL) {
+            const uint8_t *bytes = info.str_desc_product->val;
+            (void)opencat_usb_string_descriptor_to_ascii(bytes, bytes[0], product,
+                                                         sizeof(product));
+        }
+    }
+    ESP_LOGI(TAG, "USB connected: address=%u VID=0x%04x PID=0x%04x; strings %s/%s",
+             address, descriptor->idVendor, descriptor->idProduct,
+             manufacturer[0] != '\0' ? "available" : "unavailable",
+             product[0] != '\0' ? "available" : "unavailable");
+
+    const usb_config_desc_t *configuration = NULL;
+    error = usb_host_get_active_config_descriptor(device, &configuration);
+    if (error != ESP_OK || configuration == NULL) {
+        ESP_LOGW(TAG, "USB configuration descriptor unavailable: %s", esp_err_to_name(error));
+        (void)usb_host_device_close(bridge_usb_client, device);
+        return;
+    }
+    opencat_usb_descriptor_summary_t summary = {0};
+    usb_interface_inventory_t inventory = {0};
+    const opencat_usb_parse_result_t parsed = opencat_usb_parse_configuration(
+        (const uint8_t *)configuration, configuration->wTotalLength, &summary,
+        inventory_descriptor_event, &inventory);
+    if (parsed != OPENCAT_USB_PARSE_OK) {
+        ESP_LOGW(TAG, "USB configuration is malformed (parser result %d); leaving radio unresolved",
+                 (int)parsed);
+        (void)usb_host_device_close(bridge_usb_client, device);
+        return;
+    }
+    ESP_LOGI(TAG, "USB interfaces=%u, CDC communication=%u, CDC data=%u",
+             summary.unique_interface_count, summary.unique_cdc_communication_interface_count,
+             summary.unique_cdc_data_interface_count);
+
+    tracked_usb_device = device;
+    if (open_resolved_radio(address, descriptor, manufacturer, product, &summary, &inventory)) {
+        start_raw_cat_service();
+        ESP_LOGI(TAG, "USB serial radio link is ready; discovery sent no CAT payloads or modem-control signals");
+    } else {
+        ESP_LOGW(TAG, "USB device is connected but unresolved; set radio profile, driver and interface in local setup, then reconnect USB");
+    }
+}
+
+static void usb_bridge_client_task(void *argument)
+{
+    (void)argument;
+    const usb_host_client_config_t client_config = {
+        .is_synchronous = false,
+        .max_num_event_msg = 8,
+        .async = {.client_event_callback = bridge_usb_client_callback, .callback_arg = NULL},
+    };
+    esp_err_t error = usb_host_client_register(&client_config, &bridge_usb_client);
+    if (error != ESP_OK) {
+        ESP_LOGE(TAG, "Could not register USB Host client: %s", esp_err_to_name(error));
+        vTaskDelete(NULL);
+        return;
+    }
+    if (xTaskCreate(usb_host_client_events_task, "usb_client_events", 4096,
+                    bridge_usb_client, 5, NULL) != pdPASS) {
+        ESP_LOGE(TAG, "Could not create USB client event handler");
+        vTaskDelete(NULL);
+        return;
+    }
+    while (true) {
+        usb_bridge_event_t event;
+        if (xQueueReceive(usb_event_queue, &event, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+        if (event.event == USB_HOST_CLIENT_EVENT_NEW_DEV) {
+            inspect_and_resolve_device(event.address);
+        } else if (event.event == USB_HOST_CLIENT_EVENT_DEV_GONE) {
+            if (event.device == tracked_usb_device) {
+                ESP_LOGI(TAG, "Tracked USB radio disconnected; closing serial and releasing CAT ownership");
+                stop_raw_cat_service();
+                radio_serial_close();
+                tracked_usb_device = NULL;
+                (void)usb_host_device_close(bridge_usb_client, event.device);
+                (void)opencat_cat_router_release(&cat_router, OPENCAT_CAT_CLIENT_BLE);
+                ESP_LOGI(TAG, "Radio link is waiting for USB reconnect");
+            } else if (event.device != NULL) {
+                (void)usb_host_device_close(bridge_usb_client, event.device);
+            }
+        }
+    }
+}
+
+static esp_err_t start_usb_discovery(void)
+{
+    const usb_host_config_t host_config = {
+        .skip_phy_setup = false,
+        .intr_flags = ESP_INTR_FLAG_LEVEL1,
+    };
+    esp_err_t error = usb_host_install(&host_config);
+    if (error != ESP_OK) {
+        return error;
+    }
+    radio_serial_mutex = xSemaphoreCreateMutex();
+    usb_event_queue = xQueueCreate(8, sizeof(usb_bridge_event_t));
+    if (radio_serial_mutex == NULL || usb_event_queue == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    error = opencat_usb_serial_driver_install();
+    if (error != ESP_OK) {
+        return error;
+    }
+    if (xTaskCreate(usb_host_library_task, "usb_host_lib", 4096, NULL, 5, NULL) != pdPASS ||
+        xTaskCreate(usb_bridge_client_task, "usb_bridge_client", 5120, NULL, 5, NULL) != pdPASS) {
+        return ESP_ERR_NO_MEM;
+    }
+    ESP_LOGI(TAG, "USB Host discovery is active; waiting for a radio or serial adapter");
+    return ESP_OK;
+}
 
 static void usb_host_library_task(void *argument)
 {
@@ -97,7 +517,8 @@ static void byte_bridge_task(void *argument)
     bool warned_busy = false;
     opencat_cat_client_t observed_owner = OPENCAT_CAT_CLIENT_NONE;
     while (true) {
-        const bool connected = opencat_ble_nus_is_connected();
+        const bool radio_available = radio_is_available();
+        const bool connected = opencat_ble_nus_is_connected() && radio_available;
         if (connected && !owns_session) {
             owns_session = opencat_cat_router_claim(&cat_router, OPENCAT_CAT_CLIENT_BLE);
             if (!owns_session && !warned_busy) {
@@ -139,6 +560,13 @@ static void byte_bridge_task(void *argument)
             vTaskDelay(pdMS_TO_TICKS(20));
             continue;
         }
+        if (!radio_available) {
+            pending_to_radio_length = 0U;
+            pending_from_radio_length = pending_from_radio_offset = 0U;
+            pending_to_client_length = pending_to_client_offset = 0U;
+            vTaskDelay(pdMS_TO_TICKS(20));
+            continue;
+        }
 
         if (pending_to_radio_length == 0) {
             pending_to_radio_length = opencat_cat_router_read_radio(
@@ -148,7 +576,7 @@ static void byte_bridge_task(void *argument)
             if (opencat_cat_router_owner(&cat_router) != owner) {
                 pending_to_radio_length = 0;
             } else {
-                error = opencat_usb_serial_write(radio_serial, to_radio, pending_to_radio_length, 250);
+                error = radio_serial_write(to_radio, pending_to_radio_length, 250U);
                 if (error == ESP_OK) {
                     pending_to_radio_length = 0;
                 } else {
@@ -160,7 +588,7 @@ static void byte_bridge_task(void *argument)
 
         if (pending_from_radio_offset == pending_from_radio_length) {
             pending_from_radio_length = pending_from_radio_offset = 0;
-            error = opencat_usb_serial_read(radio_serial, from_radio, sizeof(from_radio), 10, &length);
+            error = radio_serial_read(from_radio, sizeof(from_radio), 10U, &length);
             if (error == ESP_OK && length > 0) {
                 pending_from_radio_length = length;
             }
@@ -195,79 +623,6 @@ static void byte_bridge_task(void *argument)
     }
 }
 
-static esp_err_t start_radio_serial(void)
-{
-    const uint16_t vendor_id = bridge_config.usb_vendor_id != 0U
-                                   ? bridge_config.usb_vendor_id
-                                   : CONFIG_OPENCAT_BRIDGE_USB_VID;
-    const uint16_t product_id = bridge_config.usb_product_id != 0U
-                                    ? bridge_config.usb_product_id
-                                    : CONFIG_OPENCAT_BRIDGE_USB_PID;
-    if (vendor_id == 0 || product_id == 0) {
-        ESP_LOGE(TAG, "Radio USB VID and PID must be explicitly configured");
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    const usb_host_config_t host_config = {
-        .skip_phy_setup = false,
-        .intr_flags = ESP_INTR_FLAG_LEVEL1,
-    };
-    esp_err_t error = usb_host_install(&host_config);
-    if (error != ESP_OK) {
-        return error;
-    }
-    if (xTaskCreate(usb_host_library_task, "usb_host_lib", 4096, NULL, 5, NULL) != pdPASS) {
-        return ESP_ERR_NO_MEM;
-    }
-
-    error = opencat_usb_serial_driver_install();
-    if (error != ESP_OK) {
-        return error;
-    }
-    opencat_usb_serial_driver_t driver = OPENCAT_USB_SERIAL_CDC_ACM;
-    if (bridge_config.usb_driver != OPENCAT_CONFIG_USB_DRIVER_AUTO) {
-        driver = (opencat_usb_serial_driver_t)(bridge_config.usb_driver - 1U);
-    } else {
-        const opencat_usb_serial_selection_t selection = opencat_usb_serial_auto_select(
-            vendor_id, product_id, 0U, 0U);
-        if (selection.result == OPENCAT_USB_SERIAL_SELECT_SELECTED) {
-            driver = selection.driver;
-        } else {
-#if CONFIG_OPENCAT_BRIDGE_USB_CP210X
-            driver = OPENCAT_USB_SERIAL_CP210X;
-#elif CONFIG_OPENCAT_BRIDGE_USB_FTDI
-            driver = OPENCAT_USB_SERIAL_FTDI;
-#elif CONFIG_OPENCAT_BRIDGE_USB_CH34X
-            driver = OPENCAT_USB_SERIAL_CH34X;
-#elif CONFIG_OPENCAT_BRIDGE_USB_CDC
-            driver = OPENCAT_USB_SERIAL_CDC_ACM;
-#else
-            ESP_LOGE(TAG, "Saved USB IDs do not identify a supported chipset; choose a driver explicitly");
-            return ESP_ERR_NOT_SUPPORTED;
-#endif
-        }
-    }
-    const opencat_usb_serial_config_t serial_config = {
-        .driver = driver,
-        .vendor_id = vendor_id,
-        .product_id = product_id,
-        .device_address = CONFIG_OPENCAT_BRIDGE_USB_ADDRESS,
-        .interface_index = bridge_config.usb_interface,
-        .connection_timeout_ms = 1000,
-        .line = {
-            .baud_rate = bridge_config.baud_rate,
-            .data_bits = bridge_config.data_bits,
-            .stop_bits = bridge_config.stop_bits,
-            .parity = bridge_config.parity,
-        },
-    };
-    error = opencat_usb_serial_open(&serial_config, &radio_serial);
-    if (error != ESP_OK) {
-        ESP_LOGE(TAG, "Could not open explicitly configured USB serial radio: %s", esp_err_to_name(error));
-        return error;
-    }
-    return ESP_OK;
-}
 #endif
 
 void app_main(void)
@@ -303,23 +658,14 @@ void app_main(void)
         ESP_LOGE(TAG, "Could not initialize CAT router synchronization");
         return;
     }
-    error = start_radio_serial();
+    error = start_usb_discovery();
     if (error != ESP_OK) {
-        ESP_LOGE(TAG, "Radio serial link remains inactive; BLE NUS is available without CAT forwarding");
-        return;
-    }
-    if (opencat_cat_tcp_service_init(&raw_cat_service, OPENCAT_TCP_PROTOCOL_RAW_CAT,
-                                     &cat_router, NULL, NULL) != 0 ||
-        opencat_cat_tcp_service_start(&raw_cat_service) != 0) {
-        ESP_LOGE(TAG, "Could not start loopback-only raw CAT TCP service");
-        (void)opencat_usb_serial_close(radio_serial);
-        radio_serial = NULL;
+        ESP_LOGE(TAG, "USB discovery could not start; BLE NUS remains available without CAT forwarding: %s",
+                 esp_err_to_name(error));
         return;
     }
     if (xTaskCreate(byte_bridge_task, "opencat_byte_bridge", 4096, NULL, 5, NULL) != pdPASS) {
         ESP_LOGE(TAG, "Could not create byte bridge task");
-        (void)opencat_usb_serial_close(radio_serial);
-        radio_serial = NULL;
     }
 #else
     ESP_LOGI(TAG, "Radio link disabled; configure a manual USB VID/PID and serial profile to enable forwarding");

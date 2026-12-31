@@ -3,6 +3,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "usb_descriptor_parser.h"
+
 typedef enum {
     OPENCAT_USB_SERIAL_CDC_ACM,
     OPENCAT_USB_SERIAL_CP210X,
@@ -19,6 +21,7 @@ typedef enum {
 typedef struct {
     opencat_usb_serial_selection_result_t result;
     opencat_usb_serial_driver_t driver;
+    uint8_t interface_index;
     /* USB interface selection remains manual, including for composite devices. */
     bool interface_selection_required;
 } opencat_usb_serial_selection_t;
@@ -35,3 +38,8 @@ opencat_usb_serial_selection_t opencat_usb_serial_auto_select(
     uint16_t vendor_id, uint16_t product_id,
     uint8_t cdc_communication_interface_count,
     uint8_t cdc_data_interface_count);
+
+/* Resolves a driver and interface only when descriptor evidence is unique. */
+opencat_usb_serial_selection_t opencat_usb_serial_auto_select_descriptors(
+    uint16_t vendor_id, uint16_t product_id,
+    const opencat_usb_descriptor_summary_t *summary);

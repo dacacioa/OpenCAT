@@ -1,13 +1,14 @@
 # USB Serial Adapter
 
 This component provides one byte-stream API for CDC-ACM, Silicon Labs CP210x,
-FTDI, and CH34x USB serial devices. The application must select the driver and
-USB interface using inspected descriptors or an explicit configuration. A
-portable auto-selection helper recognizes the pinned chipset IDs and accepts
-generic CDC-ACM only when a parsed configuration contains exactly one CDC
-communication and one CDC data interface. It returns unknown or ambiguous for
-incomplete or multiple class evidence. Interface selection remains manual,
-including for composite devices, and the helper does not identify a radio.
+FTDI, and CH34x USB serial devices. The application selects the driver and USB
+interface using inspected descriptors or an explicit configuration. The
+descriptor-aware selector recognizes the pinned chipset IDs only when one
+interface is present, and selects generic CDC-ACM only when exactly one CDC
+communication/data pair is present. It returns unknown or ambiguous for
+incomplete or multiple evidence. The bridge applies the resolved CDC
+communication interface; composite devices remain unresolved until the user
+selects an interface. The helper does not identify a radio.
 
 ## Supported driver families
 
@@ -28,19 +29,18 @@ and [ESP Component Registry for CH34x](https://components.espressif.com/componen
 
 The common API configures baud rate, data bits, stop bits, and parity, and
 provides bounded queued receive chunks with timeout-based reads. Modem-control
-lines are explicitly set low after open. Automatic driver detection,
-flow-control policy, and hotplug reconnection are not provided by this adapter
-yet; callers must not treat a chipset match as radio identification. The
-bridge can opt into automatic chipset selection by configured VID/PID for
-CP210x, FTDI, and CH340/CH341. Generic CDC-ACM still requires explicit driver
-selection in the bridge, and the USB interface remains manually configured.
-CH34x support is limited to the PIDs listed above; CH343 and other WCH variants
-are not included.
+lines are explicitly set low after open. The bridge performs passive USB
+enumeration and hotplug reconnection, but does not send CAT probes during
+discovery. A detected USB serial chipset is not treated as radio identification.
+Automatic selection is permitted only with unique descriptor evidence; unknown
+or ambiguous devices require explicit profile, driver, and interface selection
+in the local setup page and a reconnect. CH34x support is limited to the PIDs
+listed above; CH343 and other WCH variants are not included.
 
 ## Hardware validation boundary
 
 The source and managed-component dependency must pass the ESP32-S3 CI build
 before integration is considered build-verified. A successful compile would
-not establish that a CH34x adapter enumerates or communicates correctly on a
+not establish that an adapter enumerates or communicates correctly on a
 physical board. USB VBUS and board electrical behavior require the procedure in
 `docs/hardware/electrical-safety.md` before connecting a radio.
