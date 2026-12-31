@@ -53,7 +53,7 @@
         <li>Use the embedded configuration page to set radio serial identity/settings and optional Wi-Fi mode. Change the default web password before using a shared network.</li>
         <li>Use HaLo on iPhone to connect to the BLE device named <code>OpenCAT</code> with the Nordic UART profile.</li>
       </ol>
-      <p>The bridge image is a development build. Runtime radio auto-detection and hot-plug recovery are still under development. Until those are implemented, radio VID/PID and serial settings may need manual entry. Transparent CAT forwarding can carry commands that make a radio transmit. No physical radio or electrical validation has been completed.</p>
+      <p>The bridge image is a development build. The current source implements passive USB descriptor detection and hot-plug recovery; unknown or ambiguous devices still need manual radio/serial settings. This runtime change has not yet passed ESP-IDF CI or been published as a firmware image. Transparent CAT forwarding can carry commands that make a radio transmit. No physical radio or electrical validation has been completed.</p>
       <p>The USB diagnostics image remains passive and sends no CAT commands or control-line changes during discovery.</p>
     </section>
 
