@@ -27,15 +27,15 @@ Last updated: 2026-12-31
 
 ## Build and tests
 
-- Firmware build: GitHub CI passed both passive diagnostics and the manually configured bridge radio path on commit `73b0dd0` (run 52968846251). This includes the CAT router integration, radio detection component, and configuration hardening.
-- Unit tests: 23 Python-discovered host tests pass locally. The previous CI run passed the 22-test suite before the latest embedded setup-page contract test. The tests include portable C descriptor-parser, CAT-router, configuration-validation, BLE notification chunking, and radio detection tests; configuration API source-contract checks; QMX and Icom simulators; and rigctld command/TCP fixtures. The portable configuration C test also passed AddressSanitizer and UndefinedBehaviorSanitizer.
+- Firmware build: GitHub CI passed both passive diagnostics and the manually configured bridge radio path on commit `a357842` (run 52970494426). This includes the CAT router, radio detection, configuration hardening, and passive USB string retrieval.
+- Unit tests: 23 Python-discovered host tests pass locally and in CI run 52970494426. The tests include portable C descriptor/string-parser, CAT-router, configuration-validation, BLE notification chunking, and radio detection tests; configuration API source-contract checks; QMX and Icom simulators; and rigctld command/TCP fixtures. The portable configuration and USB parser C tests passed AddressSanitizer and UndefinedBehaviorSanitizer locally.
 - Site/manifest validation: passes locally against the current development manifest.
-- ESP-IDF TCP, BLE, USB adapter, configuration, and bridge components compile in the diagnostics/bridge CI matrix. The newest BLE mbuf-length and config-page changes are awaiting a fresh CI run.
+- ESP-IDF TCP, BLE, USB adapter, configuration, and bridge components compiled in both configurations in CI run 52970494426.
 - Site/manifest validation: passed against manifest generated from the actual ESP-IDF `flasher_args.json`; component offsets were read from build metadata and all three image SHA-256 values were checked.
 - Hardware tests: not run; Freenove N8R8 is unavailable.
-- GitHub Actions CI passed for commit `73b0dd0`; the latest Pages deployment from commit `cdf03fc` passed. A fresh CI run for the last embedded setup-page changes is still running.
-- Public page, development manifest, and diagnostic firmware URLs returned HTTP 200 on 2026-12-31.
-- Published channel: `0.1.0-dev.2` development diagnostic, including the portable descriptor parser. No stable release exists. Local generated build output remains ignored and is not committed.
+- GitHub Actions CI and Pages deployment passed for commit `a357842`.
+- Public page, development manifest, and diagnostic firmware URLs returned HTTP 200 on 2026-12-31; the Pages workflow published the current passive USB string diagnostic build.
+- Published channel: development diagnostic generated from the current Pages workflow. No stable release exists. Local generated build output remains ignored and is not committed.
 
 ## Limitations and known issues
 
@@ -45,7 +45,7 @@ Last updated: 2026-12-31
 - The passive diagnostic parser identifies CDC communication/data interface classes only. The serial adapter code supports CDC-ACM and CP210x; FTDI and CH34x are not implemented.
 - The USB serial adapter and BLE pump compile in the selectable bridge build but are not part of the default diagnostic runtime. The CP210x VCP component API does not expose USB address selection, so the current adapter is limited to one matching CP210x device. The manually configured bridge path currently has no reconnect/profile persistence.
 - The bridge path uses router ownership for BLE, but does not start raw TCP/rigctld listeners because the portable router is not synchronized across those task contexts. The serial profile is manually configured and not verified with physical hardware. Error/reconnect policy and persisted profile selection remain incomplete.
-- Radio profiles and evidence scoring are currently portable/testable only. USB enumeration does not retrieve product strings, and the detector is not connected to bridge startup.
+- Radio profiles and evidence scoring are host-tested and now run during passive diagnostic enumeration using manufacturer/product strings. They are not yet used to configure bridge startup.
 - The raw TCP, rigctld, and configuration services are not started by the diagnostic or bridge app. The CAT router currently has only the BLE bridge task as a runtime caller; it is not synchronized for concurrent RTOS clients. QMX and Icom simulators do not validate physical radio behavior. Wi-Fi provisioning and web configuration-to-runtime application are incomplete.
 - Installer publishes only a development diagnostic image generated from actual `flasher_args.json` data. It is not hardware tested and must not be used with a radio before electrical validation.
 - All compatibility and hardware status remains planned/unverified.
@@ -59,4 +59,4 @@ Last updated: 2026-12-31
 
 ## Recommended next task
 
-Integrate Wi-Fi/configuration lifecycle and the TCP services after adding synchronized router access, then connect USB descriptor/string evidence to the portable radio detector. Keep physical enumeration, VBUS checks, HaLo interoperability, and radio CAT validation pending until the Freenove board is electrically inspected.
+Integrate Wi-Fi/configuration lifecycle and TCP services after adding synchronized router access, then use passive radio detection to select a manually verified bridge profile. Keep physical enumeration, VBUS checks, HaLo interoperability, and radio CAT validation pending until the Freenove board is electrically inspected.
