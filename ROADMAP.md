@@ -72,6 +72,7 @@
    - [x] Add embedded HTTP status/configuration service and NVS-backed settings validation.
    - [x] Add an English setup page and authenticated configuration writes.
    - [x] Add an opt-in Wi-Fi lifecycle component with Station or WPA2 AP policy and bounded reconnect attempts.
+   - [x] Add authenticated configuration export, validated import, and factory reset controls with redacted Wi-Fi secrets.
    - [ ] Integrate Wi-Fi service startup with validated saved configuration and a secure provisioning path.
    - [ ] Expose TCP services on the selected local network only after secure provisioning and add mDNS discovery.
    - [x] Add embedded configuration UI and bearer-token access for configuration reads and writes.
