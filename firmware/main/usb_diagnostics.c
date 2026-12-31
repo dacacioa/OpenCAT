@@ -12,6 +12,7 @@
 #include "usb/usb_host.h"
 #include "usb_descriptor_parser.h"
 #include "radio_detection.h"
+#include "usb_serial_id.h"
 
 static const char *TAG = "opencat_usb_diag";
 static QueueHandle_t event_queue;
@@ -39,6 +40,17 @@ static void log_descriptor_event(const opencat_usb_descriptor_event_t *event, vo
         ESP_LOGI(TAG, "Endpoint=0x%02x attributes=0x%02x max_packet=%u interval=%u",
                  event->endpoint_address, event->endpoint_attributes,
                  event->endpoint_max_packet_size, event->endpoint_interval);
+    }
+}
+
+static const char *serial_driver_name(opencat_usb_serial_driver_t driver)
+{
+    switch (driver) {
+    case OPENCAT_USB_SERIAL_CDC_ACM: return "CDC-ACM";
+    case OPENCAT_USB_SERIAL_CP210X: return "CP210x";
+    case OPENCAT_USB_SERIAL_FTDI: return "FTDI";
+    case OPENCAT_USB_SERIAL_CH34X: return "CH340/CH341";
+    default: return "unknown";
     }
 }
 
@@ -153,6 +165,17 @@ static void report_device(usb_host_client_handle_t client, uint8_t address)
             ESP_LOGI(TAG, "Descriptor summary: interfaces=%u endpoints=%u CDC-comm=%u CDC-data=%u",
                      summary.interface_count, summary.endpoint_count,
                      summary.cdc_communication_interface_count, summary.cdc_data_interface_count);
+            const opencat_usb_serial_selection_t selection = opencat_usb_serial_auto_select(
+                device_descriptor->idVendor, device_descriptor->idProduct,
+                summary.cdc_communication_interface_count, summary.cdc_data_interface_count);
+            if (selection.result == OPENCAT_USB_SERIAL_SELECT_SELECTED) {
+                ESP_LOGI(TAG, "Passive USB serial driver candidate=%s; interface selection remains manual",
+                         serial_driver_name(selection.driver));
+            } else if (selection.result == OPENCAT_USB_SERIAL_SELECT_AMBIGUOUS) {
+                ESP_LOGW(TAG, "USB serial driver is ambiguous from CDC interface counts; manual selection required");
+            } else {
+                ESP_LOGI(TAG, "No supported USB serial driver identified from current descriptors");
+            }
         }
     } else {
         ESP_LOGW(TAG, "Could not read active configuration descriptor: %s", esp_err_to_name(err));
