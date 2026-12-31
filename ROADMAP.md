@@ -60,7 +60,7 @@
    - [x] Add a portable profile registry and conservative passive evidence matcher for QMX and IC-7300 profile metadata.
    - [x] Add portable USB serial driver auto-selection for exact supported chipset IDs and a single parsed CDC interface pair; leave interface choice manual and return unknown/ambiguous when evidence is incomplete.
    - [x] Report passive USB serial driver candidates from the diagnostic firmware without opening the driver or sending data.
-   - [ ] Wire USB serial auto-selection and explicit/manual interface choice into the runtime bridge.
+   - [x] Add an opt-in runtime bridge choice to auto-select supported USB serial chipsets by configured VID/PID; keep interface selection manual.
    - [x] Wire passive USB manufacturer/product string evidence into conservative profile candidate reporting; do not identify a radio from a shared serial chipset.
    - [x] Pin and integrate FT232/FT231 through Espressif's Apache-2.0 USB Host VCP component.
    - [x] Review Espressif CH34x VCP v2.2.1 Apache-2.0 terms and integrate CH340/CH341 support with strict VID/PID matching.

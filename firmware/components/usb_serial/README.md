@@ -31,9 +31,11 @@ provides bounded queued receive chunks with timeout-based reads. Modem-control
 lines are explicitly set low after open. Automatic driver detection,
 flow-control policy, and hotplug reconnection are not provided by this adapter
 yet; callers must not treat a chipset match as radio identification. The
-auto-selection helper is not wired into the runtime bridge yet. CH34x support
-is limited to the PIDs listed above; CH343 and other WCH variants are not
-included.
+bridge can opt into automatic chipset selection by configured VID/PID for
+CP210x, FTDI, and CH340/CH341. Generic CDC-ACM still requires explicit driver
+selection in the bridge, and the USB interface remains manually configured.
+CH34x support is limited to the PIDs listed above; CH343 and other WCH variants
+are not included.
 
 ## Hardware validation boundary
 

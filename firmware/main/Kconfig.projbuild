@@ -31,6 +31,19 @@ config OPENCAT_BRIDGE_USB_CDC
 config OPENCAT_BRIDGE_USB_CP210X
     bool "Silicon Labs CP210x"
 
+config OPENCAT_BRIDGE_USB_FTDI
+    bool "FTDI FT232/FT231"
+
+config OPENCAT_BRIDGE_USB_CH34X
+    bool "WCH CH340/CH341"
+
+config OPENCAT_BRIDGE_USB_AUTO
+    bool "Auto-select supported USB serial chipset by VID/PID"
+    help
+        Automatically selects CP210x, FTDI, or CH340/CH341 using the configured
+        USB vendor and product IDs. Generic CDC-ACM still requires explicit
+        selection because class descriptors are not inspected by this startup path.
+
 endchoice
 
 config OPENCAT_BRIDGE_USB_VID

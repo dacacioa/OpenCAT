@@ -177,12 +177,24 @@ static esp_err_t start_radio_serial(void)
     if (error != ESP_OK) {
         return error;
     }
-    const opencat_usb_serial_config_t serial_config = {
-#if CONFIG_OPENCAT_BRIDGE_USB_CP210X
-        .driver = OPENCAT_USB_SERIAL_CP210X,
-#else
-        .driver = OPENCAT_USB_SERIAL_CDC_ACM,
+    opencat_usb_serial_driver_t driver = OPENCAT_USB_SERIAL_CDC_ACM;
+#if CONFIG_OPENCAT_BRIDGE_USB_AUTO
+    const opencat_usb_serial_selection_t selection = opencat_usb_serial_auto_select(
+        CONFIG_OPENCAT_BRIDGE_USB_VID, CONFIG_OPENCAT_BRIDGE_USB_PID, 0U, 0U);
+    if (selection.result != OPENCAT_USB_SERIAL_SELECT_SELECTED) {
+        ESP_LOGE(TAG, "Automatic USB serial driver selection failed; choose a driver explicitly");
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+    driver = selection.driver;
+#elif CONFIG_OPENCAT_BRIDGE_USB_CP210X
+    driver = OPENCAT_USB_SERIAL_CP210X;
+#elif CONFIG_OPENCAT_BRIDGE_USB_FTDI
+    driver = OPENCAT_USB_SERIAL_FTDI;
+#elif CONFIG_OPENCAT_BRIDGE_USB_CH34X
+    driver = OPENCAT_USB_SERIAL_CH34X;
 #endif
+    const opencat_usb_serial_config_t serial_config = {
+        .driver = driver,
         .vendor_id = CONFIG_OPENCAT_BRIDGE_USB_VID,
         .product_id = CONFIG_OPENCAT_BRIDGE_USB_PID,
         .device_address = CONFIG_OPENCAT_BRIDGE_USB_ADDRESS,
