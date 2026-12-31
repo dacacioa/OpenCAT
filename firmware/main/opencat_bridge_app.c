@@ -37,6 +37,9 @@ static opencat_cat_router_transaction_t rigctld_transaction;
 static opencat_qmx_rigctld_context_t qmx_rigctld_context;
 static opencat_icom_civ_rigctld_context_t icom_rigctld_context;
 static char resolved_radio_profile[OPENCAT_CONFIG_PROFILE_CAPACITY];
+static opencat_runtime_status_t runtime_status;
+static portMUX_TYPE runtime_status_mux = portMUX_INITIALIZER_UNLOCKED;
+static bool cat_router_initialized;
 
 static void configure_first_run_ap(opencat_config_t *config)
 {
@@ -44,6 +47,40 @@ static void configure_first_run_ap(opencat_config_t *config)
     (void)snprintf(config->wifi_password, sizeof(config->wifi_password), "OpenCAT-Setup");
     config->wifi_station_enabled = 0U;
     config->wifi_access_point_enabled = 1U;
+}
+
+static void runtime_status_provider(opencat_runtime_status_t *status, void *context)
+{
+    (void)context;
+    if (status == NULL) {
+        return;
+    }
+    portENTER_CRITICAL(&runtime_status_mux);
+    *status = runtime_status;
+    portEXIT_CRITICAL(&runtime_status_mux);
+    status->ble_connected = opencat_ble_nus_is_connected();
+    if (cat_router_initialized) {
+        const opencat_cat_client_t owner = opencat_cat_router_owner(&cat_router);
+        const char *owner_name = "none";
+        if (owner == OPENCAT_CAT_CLIENT_BLE) {
+            owner_name = "ble";
+        } else if (owner == OPENCAT_CAT_CLIENT_TCP) {
+            owner_name = "raw-tcp";
+        } else if (owner == OPENCAT_CAT_CLIENT_RIGCTLD) {
+            owner_name = "rigctld";
+        }
+        (void)snprintf(status->cat_owner, sizeof(status->cat_owner), "%s", owner_name);
+    }
+}
+
+static void update_runtime_status(const opencat_runtime_status_t *update)
+{
+    if (update == NULL) {
+        return;
+    }
+    portENTER_CRITICAL(&runtime_status_mux);
+    runtime_status = *update;
+    portEXIT_CRITICAL(&runtime_status_mux);
 }
 
 static esp_err_t start_local_setup(void)
@@ -60,6 +97,7 @@ static esp_err_t start_local_setup(void)
         return error;
     }
     opencat_config_server_init(&config_server);
+    opencat_config_server_set_status_provider(&config_server, runtime_status_provider, NULL);
     error = opencat_config_server_start(&config_server);
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "Could not start local configuration page: %s", esp_err_to_name(error));
@@ -89,6 +127,87 @@ static usb_device_handle_t tracked_usb_device;
 static usb_host_client_handle_t bridge_usb_client;
 static bool tcp_service_started;
 static bool rigctld_service_started;
+
+static const char *usb_driver_name(opencat_usb_serial_driver_t driver)
+{
+    switch (driver) {
+    case OPENCAT_USB_SERIAL_CDC_ACM:
+        return "CDC-ACM";
+    case OPENCAT_USB_SERIAL_CP210X:
+        return "CP210x";
+    case OPENCAT_USB_SERIAL_FTDI:
+        return "FTDI";
+    case OPENCAT_USB_SERIAL_CH34X:
+        return "CH34x";
+    default:
+        return "unknown";
+    }
+}
+
+static void set_usb_presence(bool present, uint16_t vendor_id, uint16_t product_id)
+{
+    portENTER_CRITICAL(&runtime_status_mux);
+    runtime_status.usb_present = present;
+    if (vendor_id != 0U || product_id != 0U) {
+        runtime_status.usb_vendor_id = vendor_id;
+        runtime_status.usb_product_id = product_id;
+    }
+    if (!present) {
+        runtime_status.radio_connected = false;
+        runtime_status.usb_vendor_id = 0U;
+        runtime_status.usb_product_id = 0U;
+        runtime_status.usb_interface = 0U;
+        runtime_status.radio_profile[0] = '\0';
+        runtime_status.radio_model[0] = '\0';
+        runtime_status.detection_confidence[0] = 'n';
+        runtime_status.detection_confidence[1] = 'o';
+        runtime_status.detection_confidence[2] = 'n';
+        runtime_status.detection_confidence[3] = 'e';
+        runtime_status.detection_confidence[4] = '\0';
+        runtime_status.serial_driver[0] = 'u';
+        runtime_status.serial_driver[1] = 'n';
+        runtime_status.serial_driver[2] = 'k';
+        runtime_status.serial_driver[3] = 'n';
+        runtime_status.serial_driver[4] = 'o';
+        runtime_status.serial_driver[5] = 'w';
+        runtime_status.serial_driver[6] = 'n';
+        runtime_status.serial_driver[7] = '\0';
+    }
+    portEXIT_CRITICAL(&runtime_status_mux);
+}
+
+static void set_radio_detection(const opencat_radio_profile_t *profile,
+                                opencat_radio_detection_t detection)
+{
+    char profile_id[OPENCAT_STATUS_PROFILE_CAPACITY];
+    char model[OPENCAT_STATUS_MODEL_CAPACITY];
+    char confidence[OPENCAT_STATUS_CONFIDENCE_CAPACITY];
+    (void)snprintf(profile_id, sizeof(profile_id), "%s",
+                   profile != NULL ? profile->profile_id : "manual");
+    (void)snprintf(model, sizeof(model), "%s", profile != NULL ? profile->model : "");
+    (void)snprintf(confidence, sizeof(confidence), "%s",
+                   opencat_detection_confidence_name(detection.confidence));
+    portENTER_CRITICAL(&runtime_status_mux);
+    memcpy(runtime_status.radio_profile, profile_id, sizeof(runtime_status.radio_profile));
+    memcpy(runtime_status.radio_model, model, sizeof(runtime_status.radio_model));
+    memcpy(runtime_status.detection_confidence, confidence,
+           sizeof(runtime_status.detection_confidence));
+    portEXIT_CRITICAL(&runtime_status_mux);
+}
+
+static void set_radio_link(bool connected, uint16_t vendor_id, uint16_t product_id,
+                           uint8_t interface_index, opencat_usb_serial_driver_t driver)
+{
+    char driver_name[OPENCAT_STATUS_DRIVER_CAPACITY];
+    (void)snprintf(driver_name, sizeof(driver_name), "%s", usb_driver_name(driver));
+    portENTER_CRITICAL(&runtime_status_mux);
+    runtime_status.radio_connected = connected;
+    runtime_status.usb_vendor_id = vendor_id;
+    runtime_status.usb_product_id = product_id;
+    runtime_status.usb_interface = interface_index;
+    memcpy(runtime_status.serial_driver, driver_name, sizeof(runtime_status.serial_driver));
+    portEXIT_CRITICAL(&runtime_status_mux);
+}
 
 typedef struct {
     usb_host_client_event_t event;
@@ -257,6 +376,7 @@ static bool open_resolved_radio(uint8_t address, const usb_device_desc_t *device
         ESP_LOGW(TAG, "Manual radio profile requires saved USB VID and PID");
         return false;
     }
+    set_radio_detection(profile, detection);
 
     opencat_usb_serial_selection_t selection = opencat_usb_serial_auto_select_descriptors(
         vendor_id, product_id, summary);
@@ -303,6 +423,7 @@ static bool open_resolved_radio(uint8_t address, const usb_device_desc_t *device
     }
     radio_serial = opened;
     xSemaphoreGive(radio_serial_mutex);
+    set_radio_link(true, vendor_id, product_id, interface_index, driver);
 
     if (profile != NULL) {
         (void)snprintf(resolved_radio_profile, sizeof(resolved_radio_profile), "%s",
@@ -430,6 +551,7 @@ static void usb_host_client_events_task(void *argument)
 
 static void inspect_and_resolve_device(uint8_t address)
 {
+    set_usb_presence(true, 0U, 0U);
     if (tracked_usb_device != NULL) {
         ESP_LOGW(TAG, "One USB device is already tracked; ignoring address %u", address);
         return;
@@ -447,6 +569,7 @@ static void inspect_and_resolve_device(uint8_t address)
         (void)usb_host_device_close(bridge_usb_client, device);
         return;
     }
+    set_usb_presence(true, descriptor->idVendor, descriptor->idProduct);
     char manufacturer[64] = "";
     char product[64] = "";
     usb_device_info_t info = {0};
@@ -531,10 +654,12 @@ static void usb_bridge_client_task(void *argument)
                 stop_radio_tcp_services();
                 radio_serial_close();
                 tracked_usb_device = NULL;
+                set_usb_presence(false, 0U, 0U);
                 (void)usb_host_device_close(bridge_usb_client, event.device);
                 (void)opencat_cat_router_release(&cat_router, OPENCAT_CAT_CLIENT_BLE);
                 ESP_LOGI(TAG, "Radio link is waiting for USB reconnect");
             } else if (event.device != NULL) {
+                set_usb_presence(false, 0U, 0U);
                 (void)usb_host_device_close(bridge_usb_client, event.device);
             }
         }
@@ -719,6 +844,11 @@ void app_main(void)
         ESP_LOGE(TAG, "Could not load saved configuration: %s", esp_err_to_name(error));
         return;
     }
+    opencat_runtime_status_t initial_status = {
+        .raw_tcp_enabled = bridge_config.raw_tcp_enabled != 0U,
+        .rigctld_enabled = bridge_config.rigctld_enabled != 0U,
+    };
+    update_runtime_status(&initial_status);
     error = start_local_setup();
     if (error != ESP_OK) {
         ESP_LOGW(TAG, "BLE CAT can start, but local configuration is unavailable");
@@ -739,6 +869,7 @@ void app_main(void)
         ESP_LOGE(TAG, "Could not initialize CAT router synchronization");
         return;
     }
+    cat_router_initialized = true;
     rigctld_transaction.router = &cat_router;
     rigctld_transaction.monotonic_ms = rigctld_monotonic_ms;
     rigctld_transaction.delay_ms = rigctld_delay_ms;
