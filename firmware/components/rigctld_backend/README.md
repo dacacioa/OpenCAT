@@ -41,3 +41,23 @@ Hamlib-client interoperability on hardware.
 
 Mode codes and CAT response shape follow the [QMX CAT programming manual,
 firmware 1_03_000](https://www.qrp-labs.com/images/qmx/manuals/cat_1_03_000.pdf).
+
+## IC-7300 CI-V backend
+
+`icom_civ_rigctld.c` is a separate read-only callback for the IC-7300. It
+issues only CI-V command `0x03` (read operating frequency) and `0x04` (read
+operating mode). It defaults to radio address `0x94` and controller address
+`0xE0`, with both addresses configurable. Replies must have the exact CI-V
+framing, expected source and destination, command, payload length, and `0xFD`
+terminator. Frequency uses five packed-BCD bytes; each nibble is checked
+before conversion. Mode codes `00`, `01`, `02`, `03`, `04`, `05`, `07`, and
+`08` map to LSB, USB, AM, CW, RTTY, FM, CWR, and RTTYR. Filter codes 1 through
+3 are accepted and the rigctld passband response remains zero (unspecified).
+
+The binary router transaction adapter reads through `0xFD`, preserving binary
+zero bytes and fragmented frames. It shares the rigctld router owner used by
+the TCP service, but is separate from the QMX ASCII adapter, which frames at
+`;`. No setter, PTT, or keying command is issued. CI-V timeout and malformed
+frame fixtures do not establish that the IC-7300 hardware responds as modeled.
+
+Protocol details follow Icom's [IC-7300 Advanced Manual](https://www.icomeurope.com/wp-content/uploads/2023/04/IC-7300_ENG_IM_Advanced_11a_web.pdf): CI-V frame layout in section 19-2, command IDs and BCD/mode fields in sections 19-3 and 19-9, and the default CI-V address in section 12-10.

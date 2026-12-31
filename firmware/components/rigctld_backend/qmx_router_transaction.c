@@ -10,7 +10,7 @@ int opencat_qmx_router_transaction(const uint8_t *request, size_t request_length
                                    size_t *response_length, uint32_t timeout_ms,
                                    void *opaque_context)
 {
-    opencat_qmx_router_transaction_t *context = opaque_context;
+    opencat_cat_router_transaction_t *context = opaque_context;
     if (context == NULL || context->router == NULL || context->monotonic_ms == NULL ||
         context->delay_ms == NULL || request == NULL || request_length == 0U ||
         response == NULL || response_length == NULL || response_capacity == 0U ||
