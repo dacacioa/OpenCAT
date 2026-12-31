@@ -1,6 +1,6 @@
 # Radio Compatibility Matrix
 
-No radio has been hardware tested by OpenCAT yet. Compatibility categories: **Planned**, **Theoretical compatibility**, **Simulator tested**, **Hardware tested**, and **Fully validated**. Do not promote a radio based on USB chipset or CAT identification response alone.
+No radio has been hardware validated by OpenCAT. The website lists every candidate as **Not hardware validated**. Compatibility categories describe software evidence only: **Planned**, **Theoretical compatibility**, or **Simulator tested**. **Hardware tested** and **Fully validated** require documented tests on physical hardware. Do not promote a radio based on USB chipset or CAT identification response alone.
 
 | Manufacturer | Model | USB interface / driver | CAT protocol | Adapter | Auto-detection | Status | Known limitations |
 |---|---|---|---|---|---|---|---|

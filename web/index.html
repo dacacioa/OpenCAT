@@ -37,12 +37,48 @@
       </article>
       <article class="panel">
         <h2>Radio compatibility</h2>
-        <p>QRP Labs QMX is the first planned radio. No radio or hardware combination is currently validated.</p>
+        <p>None of the radios listed below has been validated with OpenCAT hardware. Simulator tests cover limited protocol behavior only and do not count as radio validation.</p>
       </article>
       <article class="panel">
         <h2>Before connecting a radio</h2>
         <p>Read the <a href="https://github.com/dacacioa/OpenCAT/blob/main/docs/hardware/electrical-safety.md">electrical safety procedure</a>. A successful software build cannot verify USB VBUS protection.</p>
       </article>
+    </section>
+
+    <section class="panel" aria-labelledby="radios-heading">
+      <h2 id="radios-heading">Radio support and validation status</h2>
+      <p class="status validation-status"><strong>Hardware validation: none.</strong> Every radio in this list remains unvalidated with OpenCAT hardware.</p>
+      <div class="table-scroll" role="region" aria-label="Radio compatibility list" tabindex="0">
+        <table>
+          <thead>
+            <tr><th scope="col">Manufacturer</th><th scope="col">Radio</th><th scope="col">Planned interface / protocol</th><th scope="col">Development status</th><th scope="col">Hardware validation</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>QRP Labs</td><td>QMX</td><td>USB CDC-ACM; Kenwood-compatible CAT</td><td>Read-only CAT simulator for FA, MD, IF</td><td>Not hardware validated</td></tr>
+            <tr><td>Icom</td><td>IC-7300</td><td>USB serial / CP210x; CI-V</td><td>Read-only CI-V simulator for frequency and mode</td><td>Not hardware validated</td></tr>
+            <tr><td>QRP Labs</td><td>QMX+</td><td>To be verified</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>QRP Labs</td><td>QDX</td><td>To be verified</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Icom</td><td>IC-705</td><td>CI-V; USB interface to verify</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Icom</td><td>IC-7100</td><td>CI-V; USB interface to verify</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Icom</td><td>IC-7610</td><td>CI-V; USB interface to verify</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Icom</td><td>IC-9700</td><td>CI-V; USB interface to verify</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Icom</td><td>IC-706MKIIG</td><td>CI-V through a suitable USB adapter</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Yaesu</td><td>FT-891</td><td>To be verified</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Yaesu</td><td>FT-710</td><td>To be verified</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Yaesu</td><td>FT-991A</td><td>To be verified</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Yaesu</td><td>FTDX10</td><td>To be verified</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Kenwood</td><td>TS-590SG</td><td>Kenwood CAT; interface to verify</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Kenwood</td><td>TS-890S</td><td>Kenwood CAT; interface to verify</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Elecraft</td><td>KX2</td><td>To be verified</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Elecraft</td><td>KX3</td><td>To be verified</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Elecraft</td><td>K4</td><td>To be verified</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Xiegu</td><td>G90</td><td>To be verified</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Xiegu</td><td>X6100</td><td>To be verified</td><td>Planned</td><td>Not hardware validated</td></tr>
+            <tr><td>Multiple</td><td>uSDX-compatible radios</td><td>Varies by model and firmware</td><td>Planned</td><td>Not hardware validated</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="fine-print">“Simulator” means host-side protocol fixtures only. It does not confirm USB enumeration, serial settings, CAT behavior on a physical radio, or a complete OpenCAT hardware setup. See the <a href="https://github.com/dacacioa/OpenCAT/blob/main/docs/radios/COMPATIBILITY.md">full compatibility matrix</a>.</p>
     </section>
 
     <section class="panel">

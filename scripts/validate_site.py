@@ -37,6 +37,12 @@ def main() -> int:
             fail("The website should link to the OpenCAT repository")
         if "No firmware is currently available to install." not in content:
             fail("The installer must have an explicit unavailable-firmware state")
+        radio_rows = content.count("<tr><td>")
+        unvalidated_labels = content.count("Not hardware validated</td>")
+        if radio_rows == 0 or radio_rows != unvalidated_labels:
+            fail("Every listed radio must be explicitly marked Not hardware validated")
+        if "Hardware validation: none." not in content:
+            fail("The radio section must state that no hardware validation has occurred")
 
     manifests = sorted((WEB / "manifests").glob("*.json")) if (WEB / "manifests").exists() else []
     for path in manifests:
