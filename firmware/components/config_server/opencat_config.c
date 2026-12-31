@@ -3,6 +3,28 @@
 #include <string.h>
 
 #define OPENCAT_CONFIG_VERSION 4U
+#define OPENCAT_CONFIG_LEGACY_VERSION 3U
+
+typedef struct {
+    uint32_t version;
+    char wifi_ssid[OPENCAT_CONFIG_SSID_CAPACITY];
+    char wifi_password[OPENCAT_CONFIG_PASSWORD_CAPACITY];
+    char web_username[OPENCAT_CONFIG_USERNAME_CAPACITY];
+    char web_password[OPENCAT_CONFIG_PASSWORD_CAPACITY];
+    char radio_profile[OPENCAT_CONFIG_PROFILE_CAPACITY];
+    uint32_t baud_rate;
+    uint16_t usb_vendor_id;
+    uint16_t usb_product_id;
+    uint16_t tcp_port;
+    uint16_t rigctld_port;
+    uint8_t usb_interface;
+    uint8_t usb_driver;
+    uint8_t data_bits;
+    uint8_t stop_bits;
+    uint8_t parity;
+    uint8_t wifi_station_enabled;
+    uint8_t wifi_access_point_enabled;
+} opencat_config_v3_t;
 
 static bool supported_radio_profile(const char *profile)
 {
@@ -177,4 +199,34 @@ bool opencat_config_blob_valid(const void *blob, size_t length)
     opencat_config_t config;
     memcpy(&config, blob, sizeof(config));
     return opencat_config_validate(&config);
+}
+
+bool opencat_config_migrate_v3(const void *blob, size_t length, opencat_config_t *config)
+{
+    if (blob == NULL || config == NULL || length != sizeof(opencat_config_v3_t)) {
+        return false;
+    }
+    const opencat_config_v3_t *legacy = blob;
+    if (legacy->version != OPENCAT_CONFIG_LEGACY_VERSION) {
+        return false;
+    }
+    opencat_config_defaults(config);
+    memcpy(config->wifi_ssid, legacy->wifi_ssid, sizeof(config->wifi_ssid));
+    memcpy(config->wifi_password, legacy->wifi_password, sizeof(config->wifi_password));
+    memcpy(config->web_username, legacy->web_username, sizeof(config->web_username));
+    memcpy(config->web_password, legacy->web_password, sizeof(config->web_password));
+    memcpy(config->radio_profile, legacy->radio_profile, sizeof(config->radio_profile));
+    config->baud_rate = legacy->baud_rate;
+    config->usb_vendor_id = legacy->usb_vendor_id;
+    config->usb_product_id = legacy->usb_product_id;
+    config->tcp_port = legacy->tcp_port;
+    config->rigctld_port = legacy->rigctld_port;
+    config->usb_interface = legacy->usb_interface;
+    config->usb_driver = legacy->usb_driver;
+    config->data_bits = legacy->data_bits;
+    config->stop_bits = legacy->stop_bits;
+    config->parity = legacy->parity;
+    config->wifi_station_enabled = legacy->wifi_station_enabled;
+    config->wifi_access_point_enabled = legacy->wifi_access_point_enabled;
+    return opencat_config_validate(config);
 }

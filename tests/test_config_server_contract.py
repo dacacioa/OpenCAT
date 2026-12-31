@@ -49,6 +49,16 @@ class ConfigServerContractTests(unittest.TestCase):
         config_get = SERVER_SOURCE[SERVER_SOURCE.index("static esp_err_t config_get"):SERVER_SOURCE.index("static esp_err_t config_put")]
         self.assertIn('"Cache-Control", "no-store"', config_get)
 
+    def test_network_services_are_explicit_persistent_opt_ins(self):
+        for field in ("rawTcpEnabled", "rigctldEnabled", "mdnsEnabled"):
+            self.assertIn(f'cJSON_AddBoolToObject(root, "{field}"', SERVER_SOURCE)
+            self.assertIn(f'cJSON_GetObjectItemCaseSensitive(root, "{field}")', SERVER_SOURCE)
+            self.assertIn(f'id=\\"{field}\\"', SERVER_SOURCE)
+        config_header = (ROOT / "firmware/components/config_server/include/opencat_config.h").read_text()
+        self.assertIn("uint8_t raw_tcp_enabled;", config_header)
+        self.assertIn("uint8_t rigctld_enabled;", config_header)
+        self.assertIn("uint8_t mdns_enabled;", config_header)
+
     def test_debug_logs_are_authenticated_bounded_and_rendered_as_text(self):
         logs_get = SERVER_SOURCE[
             SERVER_SOURCE.index("static esp_err_t logs_get"):

@@ -51,3 +51,4 @@ bool opencat_config_authorization_valid(const char *header, const char *username
 bool opencat_config_number_valid(double value, uint32_t minimum, uint32_t maximum);
 bool opencat_config_body_length_valid(size_t length);
 bool opencat_config_blob_valid(const void *blob, size_t length);
+bool opencat_config_migrate_v3(const void *blob, size_t length, opencat_config_t *config);

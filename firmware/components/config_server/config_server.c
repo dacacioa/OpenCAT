@@ -11,6 +11,7 @@
 #define CONFIG_NAMESPACE "opencat"
 #define CONFIG_KEY "settings"
 static esp_err_t read_config(opencat_config_t *config);
+static esp_err_t write_config(const opencat_config_t *config);
 
 static bool authorized(httpd_req_t *request)
 {
@@ -38,7 +39,24 @@ static esp_err_t read_config(opencat_config_t *config)
     if (error != ESP_OK) {
         return error;
     }
-    size_t length = sizeof(*config);
+    size_t length = 0U;
+    error = nvs_get_blob(handle, CONFIG_KEY, NULL, &length);
+    if (error != ESP_OK) {
+        nvs_close(handle);
+        return error;
+    }
+    if (length != sizeof(*config)) {
+        uint8_t legacy_blob[sizeof(*config)];
+        size_t legacy_length = sizeof(legacy_blob);
+        error = nvs_get_blob(handle, CONFIG_KEY, legacy_blob, &legacy_length);
+        nvs_close(handle);
+        if (error != ESP_OK ||
+            !opencat_config_migrate_v3(legacy_blob, legacy_length, config)) {
+            opencat_config_defaults(config);
+            return ESP_OK;
+        }
+        return write_config(config);
+    }
     error = nvs_get_blob(handle, CONFIG_KEY, config, &length);
     nvs_close(handle);
     if (error == ESP_ERR_NVS_NOT_FOUND) {
