@@ -40,6 +40,7 @@
    - [ ] Validate QMX USB identity, serial settings, and read-only responses with hardware.
 2. BLE Nordic UART Service bridge and HaLo compatibility validation.
    - [x] Add an ESP-IDF NUS component with standard UUIDs, bounded RX, MTU-aware notifications, and start/stop lifecycle.
+   - [x] Review current HaLo BLE serial profile selection and document the still-required `500mp` experiment gate.
    - [x] Add an explicit Kconfig application choice while preserving passive diagnostics as the default.
    - [x] Add a manually configured NUS-to-USB-serial byte pump with radio I/O disabled by default.
    - [x] Add a separate CI build configuration that compiles the bridge radio path without flashing hardware.

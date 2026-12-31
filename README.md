@@ -29,6 +29,8 @@ For complete setup and future-agent instructions, read [the development environm
 
 The [QMX simulator guide](docs/radios/QMX_SIMULATOR.md) describes the tested CAT subset and limitations.
 
+See the [HaLo integration guide](integrations/halo/README.md) for a review of the current upstream BLE serial transport and the experimental setting needed to expose its BLE radio variants.
+
 ## Initial connection model
 
 ```text

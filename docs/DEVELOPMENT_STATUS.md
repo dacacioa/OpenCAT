@@ -33,7 +33,8 @@ Last updated: 2026-12-31
 - ESP-IDF TCP, BLE, USB adapter, configuration, and bridge components compile in the diagnostics/bridge CI matrix. The newest BLE mbuf-length and config-page changes are awaiting a fresh CI run.
 - Site/manifest validation: passed against manifest generated from the actual ESP-IDF `flasher_args.json`; component offsets were read from build metadata and all three image SHA-256 values were checked.
 - Hardware tests: not run; Freenove N8R8 is unavailable.
-- GitHub Actions CI passed for commit `73b0dd0`; Pages passed for commit `72a0cb4` and the public development installer remains available.
+- GitHub Actions CI passed for commit `73b0dd0`; the latest Pages deployment from commit `cdf03fc` passed. A fresh CI run for the last embedded setup-page changes is still running.
+- Public page, development manifest, and diagnostic firmware URLs returned HTTP 200 on 2026-12-31.
 - Published channel: `0.1.0-dev.2` development diagnostic, including the portable descriptor parser. No stable release exists. Local generated build output remains ignored and is not committed.
 
 ## Limitations and known issues
