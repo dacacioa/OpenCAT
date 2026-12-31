@@ -22,6 +22,7 @@ OpenCAT is a universal wireless CAT bridge for amateur radio transceivers. Every
 - BLE NUS remains a standard transparent byte transport. Management features use a separate service.
 - Do not claim transmission blocking, electrical safety, radio compatibility, or hardware validation without evidence.
 - Pin toolchain and component versions. Document licenses and security-relevant changes.
+- Pin GitHub Actions to full commit SHAs and use Node.js 24-compatible action releases; verify transitive actions inside composite actions when upgrading.
 
 ## Coding standards
 
