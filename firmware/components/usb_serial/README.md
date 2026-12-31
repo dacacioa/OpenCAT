@@ -2,8 +2,12 @@
 
 This component provides one byte-stream API for CDC-ACM, Silicon Labs CP210x,
 FTDI, and CH34x USB serial devices. The application must select the driver and
-USB interface using inspected descriptors or an explicit configuration; the
-component does not guess among ambiguous interfaces.
+USB interface using inspected descriptors or an explicit configuration. A
+portable auto-selection helper recognizes the pinned chipset IDs and accepts
+generic CDC-ACM only when a parsed configuration contains exactly one CDC
+communication and one CDC data interface. It returns unknown or ambiguous for
+incomplete or multiple class evidence. Interface selection remains manual,
+including for composite devices, and the helper does not identify a radio.
 
 ## Supported driver families
 
@@ -26,9 +30,10 @@ The common API configures baud rate, data bits, stop bits, and parity, and
 provides bounded queued receive chunks with timeout-based reads. Modem-control
 lines are explicitly set low after open. Automatic driver detection,
 flow-control policy, and hotplug reconnection are not provided by this adapter
-yet; callers must not treat a chipset match as radio identification. CH34x
-support is limited to the PIDs listed above; CH343 and other WCH variants are
-not included.
+yet; callers must not treat a chipset match as radio identification. The
+auto-selection helper is not wired into the runtime bridge yet. CH34x support
+is limited to the PIDs listed above; CH343 and other WCH variants are not
+included.
 
 ## Hardware validation boundary
 
