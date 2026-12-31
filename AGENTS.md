@@ -66,4 +66,4 @@ Read `docs/hardware/electrical-safety.md` before changing USB Host power, pin, o
 
 ## Current milestone boundary
 
-Host-portable CAT simulators, protocol fixtures, and testable transport logic may be developed without the Freenove board. Clearly mark simulator-only results and do not claim USB enumeration, serial-driver operation, VBUS behavior, radio compatibility, or physical validation. Board-specific electrical changes and hardware tests remain blocked until the board is available; follow `docs/hardware/electrical-safety.md` before connecting a radio.
+Host-portable CAT simulators, protocol fixtures, and testable transport logic may be developed without the Freenove board. Clearly mark simulator-only results and do not claim USB enumeration, serial-driver operation, VBUS behavior, radio compatibility, or physical validation. Serialize access to the portable CAT router externally before connecting concurrent RTOS tasks. Board-specific electrical changes and hardware tests remain blocked until the board is available; follow `docs/hardware/electrical-safety.md` before connecting a radio.
