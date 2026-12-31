@@ -9,6 +9,9 @@ Last updated: 2026-12-31
 - Passive USB Host diagnostic application scaffold. It queues host events, reports device VID/PID and interface/endpoint descriptors, and does not issue CAT payloads or manipulate radio control signals.
 - Static GitHub Pages installer with ESP Web Tools, development-channel selection, and explicit unavailable-image state.
 - Host-side manifest validation and SHA-256 verification in `scripts/validate_site.py`.
+- Public installer: https://dacacioa.github.io/OpenCAT/
+- Development firmware manifest: https://dacacioa.github.io/OpenCAT/manifests/development.json
+- Published diagnostic application binary: https://dacacioa.github.io/OpenCAT/firmware/development/opencat_usb_diagnostics.bin
 
 ## Build and tests
 
@@ -16,7 +19,8 @@ Last updated: 2026-12-31
 - Unit tests: 1 host-side site/manifest test passed.
 - Site/manifest validation: passed against manifest generated from the actual ESP-IDF `flasher_args.json`; component offsets were read from build metadata and all three image SHA-256 values were checked.
 - Hardware tests: not run; Freenove N8R8 is unavailable.
-- Installer deployment: pending push and GitHub Pages workflow execution. Local generated firmware is ignored and not committed.
+- GitHub Actions CI and Pages workflows: passed on the initial push. Public HTML, manifest, application binary, and SHA-256 sidecar returned HTTP 200; all three remote firmware-part checksums matched.
+- Published channel: `0.1.0-dev.1` development diagnostic only. No stable release exists. Local generated build output remains ignored and is not committed.
 
 ## Limitations and known issues
 
@@ -24,7 +28,7 @@ Last updated: 2026-12-31
 - USB host peripheral pin routing and VBUS source/control are not configured per-board. Electrical design is unverified.
 - Driver detection currently identifies CDC communication/data interface classes only; no CP210x, FTDI, or CH34x driver is implemented.
 - No CAT, BLE, TCP, radio profile, or web configuration service is implemented.
-- Installer must not offer a placeholder or unbuilt image as installable firmware. The Pages workflow builds and publishes the development image from actual `flasher_args.json` data.
+- Installer publishes only a development diagnostic image generated from actual `flasher_args.json` data. It is not hardware tested and must not be used with a radio before electrical validation.
 - All compatibility and hardware status remains planned/unverified.
 
 ## Decisions
@@ -35,4 +39,4 @@ Last updated: 2026-12-31
 
 ## Recommended next task
 
-Push the milestone to GitHub, enable Pages workflow deployment, verify the deployed installer and development firmware URLs, then complete electrical inspection and passive enumeration with inexpensive USB devices when the Freenove board arrives. Preserve the stop point at the documented electrical validation procedure.
+When the Freenove board arrives, complete electrical inspection and passive enumeration with inexpensive USB devices. Preserve the stop point at the documented electrical validation procedure before connecting a radio.

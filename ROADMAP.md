@@ -12,7 +12,7 @@
 - [x] Add an ESP-IDF ESP32-S3 diagnostic project skeleton.
 - [x] Implement passive USB Host connection/disconnection reporting and descriptor inspection.
 - [x] Compile locally with pinned ESP-IDF v5.5.2 for ESP32-S3.
-- [ ] Confirm the same build passes in GitHub Actions.
+- [x] Confirm the same build passes in GitHub Actions.
 - [ ] Verify device strings, CDC interfaces, and endpoints in CI/hardware where feasible.
 - [ ] Validate VBUS circuitry and enumeration using test peripherals.
 - [ ] Publish downloadable diagnostic firmware only after a real build succeeds.
@@ -22,8 +22,8 @@
 - [x] Add an English static installer page with ESP Web Tools integration.
 - [x] Add manifest validation and publication workflow skeleton.
 - [x] Build diagnostic firmware locally and validate a manifest generated from actual `flasher_args.json` offsets.
-- [ ] Build in the Pages workflow and publish a development channel image.
-- [ ] Enable GitHub Pages and verify deployed page and firmware URLs.
+- [x] Build in the Pages workflow and publish a development channel image.
+- [x] Enable GitHub Pages and verify deployed page, manifest, firmware, and checksum URLs.
 - [ ] Verify installation and recovery on supported hardware.
 
 ## Later phases

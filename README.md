@@ -6,7 +6,7 @@ The first development milestone is a passive USB Host diagnostic image for the F
 
 ## Project status
 
-The repository foundation and passive diagnostic firmware are in development. No radio, board, installer, or firmware image is marked hardware validated or stable. See [the development status](docs/DEVELOPMENT_STATUS.md) and [the roadmap](ROADMAP.md).
+The passive diagnostic firmware is available on the public [installer site](https://dacacioa.github.io/OpenCAT/) as a development build. It is not hardware tested and is not a stable release. See [the development status](docs/DEVELOPMENT_STATUS.md) and [the roadmap](ROADMAP.md).
 
 ## Quick start
 
