@@ -10,7 +10,7 @@ Last updated: 2026-12-31
 - ESP-IDF Kconfig selects passive diagnostics by default or an experimental bridge entry point. The bridge can start a manually VID/PID/interface/serial-configured NUS-to-USB byte pump; radio I/O remains disabled by default.
 - Embedded HTTP configuration service with NVS persistence, bounded validation, authenticated configuration reads and writes, Wi-Fi password redaction, and an English setup page. It is not started by either application mode yet.
 - The explicit bridge mode claims the CAT router for BLE while a NUS central is connected, routes both byte directions through bounded queues, and releases the session on disconnect. Pending chunks are retained across serial and BLE backpressure.
-- Passive USB Host diagnostic application. It queues host events, reports device VID/PID, manufacturer/product strings, and interface/endpoint descriptors, and does not issue CAT payloads or manipulate radio control signals.
+- Passive USB Host diagnostic application. It queues host events, reports device VID/PID, string-descriptor availability, and interface/endpoint descriptors. Manufacturer/product text is used in memory for passive matching but is not written to logs. It does not issue CAT payloads or manipulate radio control signals.
 - Portable C descriptor parser reports interfaces, endpoints, and CDC communication/data class indicators, and converts bounded UTF-16LE string descriptors to safe printable ASCII. It rejects truncated and malformed descriptor streams.
 - Static GitHub Pages installer with ESP Web Tools, development-channel selection, and explicit unavailable-image state.
 - Host-side manifest validation and SHA-256 verification in `scripts/validate_site.py`.
@@ -40,7 +40,7 @@ Last updated: 2026-12-31
 
 ## Limitations and known issues
 
-- USB string descriptors are fetched and reported in diagnostics. Their contents and the QMX profile match still need verification on physical USB devices.
+- USB string descriptors are fetched and used for passive detection; raw strings are not logged. Contents and the QMX profile match still need verification on physical USB devices.
 - Host fixtures validate descriptor parsing but cannot validate USB Host enumeration or disconnect callbacks on the ESP32-S3.
 - USB host peripheral pin routing and VBUS source/control are not configured per-board. Electrical design is unverified.
 - The passive diagnostic parser identifies CDC communication/data interface classes only. The serial adapter code supports CDC-ACM and CP210x; FTDI and CH34x are not implemented.
