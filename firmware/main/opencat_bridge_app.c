@@ -29,13 +29,24 @@ static void byte_bridge_task(void *argument)
     uint8_t incoming[OPENCAT_USB_SERIAL_RX_CHUNK_SIZE];
     uint8_t outgoing[OPENCAT_USB_SERIAL_RX_CHUNK_SIZE];
     size_t pending_radio_length = 0;
+    size_t pending_client_length = 0;
     while (true) {
         size_t length = 0;
-        esp_err_t error = opencat_ble_nus_read(incoming, sizeof(incoming), &length, 10);
-        if (error == ESP_OK && length > 0) {
-            error = opencat_usb_serial_write(radio_serial, incoming, length, 250);
+        esp_err_t error = ESP_OK;
+        if (pending_client_length == 0) {
+            error = opencat_ble_nus_read(incoming, sizeof(incoming), &length, 10);
+            if (error == ESP_OK && length > 0) {
+                pending_client_length = length;
+            }
+        }
+        if (pending_client_length > 0) {
+            error = opencat_usb_serial_write(radio_serial, incoming, pending_client_length, 250);
             if (error != ESP_OK) {
-                ESP_LOGW(TAG, "Radio serial write failed: %s", esp_err_to_name(error));
+                ESP_LOGW(TAG, "Radio serial write is backpressured; retaining client data: %s",
+                         esp_err_to_name(error));
+                vTaskDelay(pdMS_TO_TICKS(20));
+            } else {
+                pending_client_length = 0;
             }
         }
 
