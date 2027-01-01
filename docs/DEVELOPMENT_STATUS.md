@@ -1,6 +1,6 @@
 # Development Status
 
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 ## Current capabilities
 
@@ -38,7 +38,7 @@ Last updated: 2026-12-31
 ## Build and tests
 
 - Firmware build: GitHub CI run `53027799129` passed passive diagnostics, manual-driver bridge, and auto-selected chipset bridge builds, including runtime USB discovery, reconnect handling, gated TCP/rigctld startup, and the live status provider.
-- Unit tests: 49 Python-discovered host tests pass locally, including BLE management read-only/long-read contracts, authenticated status/configuration routes, configuration import/export/reset, network-service opt-in policy, pinned mDNS dependency declaration, QMX and CI-V rigctld parsing/formatting, runtime radio evidence matching, USB descriptor/interface selection, CAT routing, and manifest validation. `scripts/validate_site.py` passes. Local environment lacks `idf.py`/`IDF_PATH`; ESP-IDF CI supplies firmware compile evidence.
+- Unit tests: 50 Python-discovered host tests pass locally, including production-C USB radio lifecycle coverage, BLE management read-only/long-read contracts, authenticated status/configuration routes, configuration import/export/reset, network-service opt-in policy, pinned mDNS dependency declaration, QMX and CI-V rigctld parsing/formatting, runtime radio evidence matching, USB descriptor/interface selection, CAT routing, and manifest validation. `scripts/validate_site.py` passes. Local environment lacks `idf.py`/`IDF_PATH`; ESP-IDF CI supplies firmware compile evidence.
 - Site/manifest validation: passes locally against the current development manifest.
 - ESP-IDF TCP, BLE, USB adapter, configuration/status, Wi-Fi/mDNS, QMX/CI-V rigctld backends, and bridge runtime compiled in diagnostic, manual bridge, and auto-select bridge configurations in CI run `53027799129`, including FTDI and CH34x.
 - Site/manifest validation: passed against manifest generated from the actual ESP-IDF `flasher_args.json`; component offsets were read from build metadata and all three image SHA-256 values were checked.
@@ -68,4 +68,9 @@ Last updated: 2026-12-31
 
 ## Recommended next task
 
-Compile the newly integrated BLE management provider in ESP-IDF CI, then add automated runtime lifecycle tests for BLE/TCP ownership across USB disconnect/reconnect. Keep physical enumeration, VBUS checks, HaLo interoperability, BLE interoperability, and radio CAT validation pending until the Freenove board is electrically inspected.
+### USB radio session lifecycle coverage
+
+- The portable CAT router now tracks whether a radio transport is connected. The bridge marks it disconnected before enumeration and on USB removal; disconnect clears ownership plus queued client-to-radio and radio-to-client bytes. BLE and TCP claims/writes are rejected until a radio reconnects.
+- Added a host C lifecycle scenario using the production router implementation. It covers BLE ownership, queued binary bytes, USB disconnect cleanup, denied BLE/TCP access while offline, TCP ownership after reconnect, and BLE takeover after a second reconnect. This is software-only coverage; USB events and radio I/O still require hardware validation.
+
+Run the full CI build after this lifecycle change. Then add deterministic tests for TCP listener teardown and reconnect behavior. Keep physical enumeration, VBUS checks, HaLo interoperability, BLE interoperability, and radio CAT validation pending until the Freenove board is electrically inspected.

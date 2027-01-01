@@ -11,6 +11,7 @@ int main(void)
     uint8_t buffer[OPENCAT_CAT_ROUTER_CAPACITY];
 
     opencat_cat_router_init(&router);
+    opencat_cat_router_set_radio_connected(&router, true);
     assert(opencat_cat_router_claim(&router, OPENCAT_CAT_CLIENT_BLE));
     assert(!opencat_cat_router_claim(&router, OPENCAT_CAT_CLIENT_TCP));
     assert(opencat_cat_router_client_write(&router, OPENCAT_CAT_CLIENT_TCP, command,

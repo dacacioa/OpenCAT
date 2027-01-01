@@ -86,6 +86,7 @@ int main(void)
     atomic_init(&context.bytes_read, 0U);
     atomic_init(&context.failed, false);
     opencat_cat_router_init(&router);
+    opencat_cat_router_set_radio_connected(&router, true);
     assert(!opencat_cat_router_set_synchronizer(&router, lock_router, NULL, &mutex));
     assert(opencat_cat_router_set_synchronizer(&router, lock_router, unlock_router, &mutex));
 

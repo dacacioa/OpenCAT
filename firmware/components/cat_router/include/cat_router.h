@@ -21,6 +21,7 @@ typedef struct {
 
 typedef struct {
     opencat_cat_client_t owner;
+    bool radio_connected;
     opencat_cat_ring_t to_radio;
     opencat_cat_ring_t to_client;
     void (*lock)(void *context);
@@ -30,6 +31,8 @@ typedef struct {
 
 /* Calls remain portable; install a pair of synchronization callbacks before sharing across tasks. */
 void opencat_cat_router_init(opencat_cat_router_t *router);
+/* Routers start disconnected. A disconnect drops the owner and both byte queues atomically. */
+void opencat_cat_router_set_radio_connected(opencat_cat_router_t *router, bool connected);
 bool opencat_cat_router_set_synchronizer(opencat_cat_router_t *router,
                                          void (*lock)(void *context),
                                          void (*unlock)(void *context),

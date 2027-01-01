@@ -152,6 +152,7 @@ static void test_fragmented_router_transaction_and_owner_isolation(void)
     static const uint8_t reply[] = "FA00014074000;";
     opencat_cat_router_t router;
     opencat_cat_router_init(&router);
+    opencat_cat_router_set_radio_connected(&router, true);
     assert(opencat_cat_router_claim(&router, OPENCAT_CAT_CLIENT_RIGCTLD));
     assert(!opencat_cat_router_claim(&router, OPENCAT_CAT_CLIENT_TCP));
     router_fixture_t fixture = {
@@ -186,6 +187,7 @@ static void test_router_transaction_timeout_and_wrong_owner(void)
     static const uint8_t query[] = "MD;";
     opencat_cat_router_t router;
     opencat_cat_router_init(&router);
+    opencat_cat_router_set_radio_connected(&router, true);
     router_fixture_t fixture = {.router = &router};
     opencat_cat_router_transaction_t transaction = {
         .router = &router,

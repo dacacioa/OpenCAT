@@ -87,7 +87,7 @@
    - [x] Handle radio disconnect/reconnect and keep CAT transports unavailable until a serial radio link is open.
    - [x] Start raw CAT and supported read-only rigctld listeners only when saved opt-in settings are enabled and a radio serial link is open.
    - [x] Compile runtime discovery, gated listener, and live-status integration in ESP-IDF CI (run 53027799129).
-   - [ ] Compile the BLE management provider integration in ESP-IDF CI.
+   - [x] Compile the BLE management provider integration in ESP-IDF CI (run 53128392157; before the lifecycle-router follow-up).
    - [ ] Verify runtime enumeration, reconnect, and local-network discovery on hardware.
    - [x] Add embedded configuration UI and HTTP Basic authentication for configuration reads and writes.
 6. A documented rigctld-compatible subset.
@@ -102,8 +102,9 @@
    - [x] Add a separate read-only BLE management GATT service with bounded, offset-aware reads and documented UUIDs.
    - [x] Connect management reads to the live bridge runtime snapshot without exposing credentials or CAT payloads.
    - [x] Add host contract tests for read-only access, UUIDs, long-read offsets, and NUS compatibility.
-   - [ ] Compile the integrated service and provider in ESP-IDF CI.
-   - [ ] Add lifecycle tests for BLE/TCP ownership across USB disconnect and reconnect.
+   - [x] Compile the integrated BLE service and provider in ESP-IDF CI (run 53128392157).
+   - [x] Add production-C lifecycle tests for BLE/TCP ownership across USB disconnect and reconnect.
+   - [ ] Compile the radio lifecycle router changes in ESP-IDF CI.
    - [ ] Validate BLE management reads and NUS interoperability with HaLo on hardware.
 8. Hardware, security, and release readiness.
 

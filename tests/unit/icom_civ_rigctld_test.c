@@ -161,6 +161,7 @@ static void test_fragmented_civ_frame_and_zero_data_byte_through_router(void)
     };
     opencat_cat_router_t router;
     opencat_cat_router_init(&router);
+    opencat_cat_router_set_radio_connected(&router, true);
     assert(opencat_cat_router_claim(&router, OPENCAT_CAT_CLIENT_RIGCTLD));
     router_fixture_t fixture = {
         .router = &router,
@@ -194,6 +195,7 @@ static void test_router_transaction_timeout_closes_backend_call(void)
 {
     opencat_cat_router_t router;
     opencat_cat_router_init(&router);
+    opencat_cat_router_set_radio_connected(&router, true);
     assert(opencat_cat_router_claim(&router, OPENCAT_CAT_CLIENT_RIGCTLD));
     router_fixture_t fixture = {.router = &router};
     opencat_cat_router_transaction_t transaction = {

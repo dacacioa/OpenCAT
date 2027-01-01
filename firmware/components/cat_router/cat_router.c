@@ -54,6 +54,21 @@ void opencat_cat_router_init(opencat_cat_router_t *router)
     }
 }
 
+void opencat_cat_router_set_radio_connected(opencat_cat_router_t *router, bool connected)
+{
+    if (router == NULL) {
+        return;
+    }
+    acquire(router);
+    router->radio_connected = connected;
+    if (!connected) {
+        router->owner = OPENCAT_CAT_CLIENT_NONE;
+        memset(&router->to_radio, 0, sizeof(router->to_radio));
+        memset(&router->to_client, 0, sizeof(router->to_client));
+    }
+    release(router);
+}
+
 bool opencat_cat_router_set_synchronizer(opencat_cat_router_t *router,
                                          void (*lock)(void *context),
                                          void (*unlock)(void *context),
@@ -85,7 +100,8 @@ bool opencat_cat_router_claim(opencat_cat_router_t *router, opencat_cat_client_t
         return false;
     }
     acquire(router);
-    const bool claimed = router->owner == OPENCAT_CAT_CLIENT_NONE || router->owner == client;
+    const bool claimed = router->radio_connected &&
+                         (router->owner == OPENCAT_CAT_CLIENT_NONE || router->owner == client);
     if (claimed) {
         router->owner = client;
     }
@@ -116,7 +132,9 @@ size_t opencat_cat_router_client_write(opencat_cat_router_t *router, opencat_cat
         return 0;
     }
     acquire(router);
-    const size_t written = router->owner == client ? ring_write(&router->to_radio, bytes, length) : 0U;
+    const size_t written = router->radio_connected && router->owner == client
+                               ? ring_write(&router->to_radio, bytes, length)
+                               : 0U;
     release(router);
     return written;
 }
@@ -128,7 +146,7 @@ size_t opencat_cat_router_radio_write(opencat_cat_router_t *router, const uint8_
         return 0;
     }
     acquire(router);
-    const size_t written = router->owner != OPENCAT_CAT_CLIENT_NONE
+    const size_t written = router->radio_connected && router->owner != OPENCAT_CAT_CLIENT_NONE
                                ? ring_write(&router->to_client, bytes, length)
                                : 0U;
     release(router);
@@ -141,7 +159,7 @@ size_t opencat_cat_router_read_radio(opencat_cat_router_t *router, uint8_t *byte
         return 0;
     }
     acquire(router);
-    const size_t read = ring_read(&router->to_radio, bytes, capacity);
+    const size_t read = router->radio_connected ? ring_read(&router->to_radio, bytes, capacity) : 0U;
     release(router);
     return read;
 }
@@ -153,7 +171,9 @@ size_t opencat_cat_router_read_client(opencat_cat_router_t *router, opencat_cat_
         return 0;
     }
     acquire(router);
-    const size_t read = router->owner == client ? ring_read(&router->to_client, bytes, capacity) : 0U;
+    const size_t read = router->radio_connected && router->owner == client
+                            ? ring_read(&router->to_client, bytes, capacity)
+                            : 0U;
     release(router);
     return read;
 }

@@ -468,6 +468,7 @@ static bool open_resolved_radio(uint8_t address, const usb_device_desc_t *device
     radio_serial = opened;
     xSemaphoreGive(radio_serial_mutex);
     set_radio_link(true, vendor_id, product_id, interface_index, driver);
+    opencat_cat_router_set_radio_connected(&cat_router, true);
 
     if (profile != NULL) {
         (void)snprintf(resolved_radio_profile, sizeof(resolved_radio_profile), "%s",
@@ -695,6 +696,7 @@ static void usb_bridge_client_task(void *argument)
         } else if (event.event == USB_HOST_CLIENT_EVENT_DEV_GONE) {
             if (event.device == tracked_usb_device) {
                 ESP_LOGI(TAG, "Tracked USB radio disconnected; closing serial and releasing CAT ownership");
+                opencat_cat_router_set_radio_connected(&cat_router, false);
                 stop_radio_tcp_services();
                 radio_serial_close();
                 tracked_usb_device = NULL;
@@ -924,6 +926,7 @@ void app_main(void)
     rigctld_transaction.monotonic_ms = rigctld_monotonic_ms;
     rigctld_transaction.delay_ms = rigctld_delay_ms;
     rigctld_transaction.clock_context = NULL;
+    opencat_cat_router_set_radio_connected(&cat_router, false);
     error = start_usb_discovery();
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "USB discovery could not start; BLE NUS remains available without CAT forwarding: %s",
