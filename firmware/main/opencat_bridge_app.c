@@ -96,13 +96,14 @@ static esp_err_t ble_management_status_provider(opencat_ble_management_status_t 
     (void)snprintf(status->usb_status, sizeof(status->usb_status),
                    "%s;VID:PID=%04X:%04X;IF=%u",
                    runtime.usb_present ? "connected" : "not connected",
-                   runtime.usb_vendor_id, runtime.usb_product_id, runtime.usb_interface);
+                   (unsigned)runtime.usb_vendor_id, (unsigned)runtime.usb_product_id,
+                   (unsigned)runtime.usb_interface);
     (void)snprintf(status->serial_settings, sizeof(status->serial_settings),
                    "%s;baud=%lu;data=%u;stop=%u;parity=%u;driver=%s;IF=%u",
                    runtime.radio_connected ? "connected" : "inactive",
-                   (unsigned long)bridge_config.baud_rate, bridge_config.data_bits,
-                   bridge_config.stop_bits, bridge_config.parity, runtime.serial_driver,
-                   runtime.usb_interface);
+                   (unsigned long)bridge_config.baud_rate, (unsigned)bridge_config.data_bits,
+                   (unsigned)bridge_config.stop_bits, (unsigned)bridge_config.parity,
+                   runtime.serial_driver, (unsigned)runtime.usb_interface);
     (void)snprintf(status->diagnostics, sizeof(status->diagnostics),
                    "USB=%s;radio=%s;BLE=%s;owner=%s",
                    runtime.usb_present ? "present" : "absent",
