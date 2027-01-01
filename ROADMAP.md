@@ -81,10 +81,13 @@
    - [x] Extend saved radio settings with profile, VID/PID, driver, interface, and serial framing; load them from NVS when the bridge starts.
    - [x] Add configuration page fields for saved radio and USB serial settings.
    - [x] Add authenticated live debug logs with a bounded in-memory ring buffer.
+   - [x] Show authenticated, non-cached live USB/radio/BLE/network/router status on the local setup page.
+   - [x] Expose device, radio, USB, serial, diagnostics, and capability status through a separate read-only BLE management GATT service while preserving NUS.
    - [x] Enumerate USB descriptors in bridge runtime, identify supported radios conservatively, and apply matching profiles on each connection/reboot when evidence is strong.
    - [x] Handle radio disconnect/reconnect and keep CAT transports unavailable until a serial radio link is open.
    - [x] Start raw CAT and supported read-only rigctld listeners only when saved opt-in settings are enabled and a radio serial link is open.
-   - [x] Compile runtime discovery and gated listener integration in ESP-IDF CI (run 53026416235).
+   - [x] Compile runtime discovery, gated listener, and live-status integration in ESP-IDF CI (run 53027799129).
+   - [ ] Compile the BLE management provider integration in ESP-IDF CI.
    - [ ] Verify runtime enumeration, reconnect, and local-network discovery on hardware.
    - [x] Add embedded configuration UI and HTTP Basic authentication for configuration reads and writes.
 6. A documented rigctld-compatible subset.
@@ -95,7 +98,14 @@
    - [x] Start the rigctld listener only when saved opt-in settings enable it, Wi-Fi is configured, and the resolved radio has a supported read-only backend.
    - [ ] Validate QMX backend behavior against a physical radio and installed Hamlib clients.
    - [ ] Validate against installed Hamlib clients.
-7. Hardware, security, and release readiness.
+7. Runtime lifecycle and BLE management validation.
+   - [x] Add a separate read-only BLE management GATT service with bounded, offset-aware reads and documented UUIDs.
+   - [x] Connect management reads to the live bridge runtime snapshot without exposing credentials or CAT payloads.
+   - [x] Add host contract tests for read-only access, UUIDs, long-read offsets, and NUS compatibility.
+   - [ ] Compile the integrated service and provider in ESP-IDF CI.
+   - [ ] Add lifecycle tests for BLE/TCP ownership across USB disconnect and reconnect.
+   - [ ] Validate BLE management reads and NUS interoperability with HaLo on hardware.
+8. Hardware, security, and release readiness.
 
 ## Current blockers
 

@@ -73,6 +73,49 @@ static void runtime_status_provider(opencat_runtime_status_t *status, void *cont
     }
 }
 
+static esp_err_t ble_management_status_provider(opencat_ble_management_status_t *status,
+                                                void *context)
+{
+    (void)context;
+    if (status == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    opencat_runtime_status_t runtime = {0};
+    runtime_status_provider(&runtime, NULL);
+    (void)snprintf(status->firmware_version, sizeof(status->firmware_version), "development");
+    (void)snprintf(status->hardware_version, sizeof(status->hardware_version),
+                   "FNK0085 N8R8 (unverified)");
+    (void)snprintf(status->radio_profile, sizeof(status->radio_profile), "%s",
+                   runtime.radio_profile[0] != '\0' ? runtime.radio_profile : "unresolved");
+    (void)snprintf(status->radio_model, sizeof(status->radio_model), "%s",
+                   runtime.radio_model[0] != '\0' ? runtime.radio_model : "unknown");
+    (void)snprintf(status->detection_confidence, sizeof(status->detection_confidence), "%s",
+                   runtime.detection_confidence[0] != '\0'
+                       ? runtime.detection_confidence
+                       : "none");
+    (void)snprintf(status->usb_status, sizeof(status->usb_status),
+                   "%s;VID:PID=%04X:%04X;IF=%u",
+                   runtime.usb_present ? "connected" : "not connected",
+                   runtime.usb_vendor_id, runtime.usb_product_id, runtime.usb_interface);
+    (void)snprintf(status->serial_settings, sizeof(status->serial_settings),
+                   "%s;baud=%lu;data=%u;stop=%u;parity=%u;driver=%s;IF=%u",
+                   runtime.radio_connected ? "connected" : "inactive",
+                   (unsigned long)bridge_config.baud_rate, bridge_config.data_bits,
+                   bridge_config.stop_bits, bridge_config.parity, runtime.serial_driver,
+                   runtime.usb_interface);
+    (void)snprintf(status->diagnostics, sizeof(status->diagnostics),
+                   "USB=%s;radio=%s;BLE=%s;owner=%s",
+                   runtime.usb_present ? "present" : "absent",
+                   runtime.radio_connected ? "connected" : "disconnected",
+                   runtime.ble_connected ? "connected" : "disconnected",
+                   runtime.cat_owner);
+    (void)snprintf(status->capabilities, sizeof(status->capabilities),
+                   "BLE-NUS;USB-serial;raw-TCP=%s;rigctld-read-only=%s",
+                   runtime.raw_tcp_enabled ? "enabled" : "disabled",
+                   runtime.rigctld_enabled ? "enabled" : "disabled");
+    return ESP_OK;
+}
+
 static void update_runtime_status(const opencat_runtime_status_t *update)
 {
     if (update == NULL) {
@@ -856,6 +899,12 @@ void app_main(void)
     ESP_LOGW(TAG, "Bridge mode selected; transparent CAT can carry commands that cause radio transmission");
     ESP_LOGW(TAG, "The board USB VBUS circuitry and radio compatibility are not hardware validated");
 
+    error = opencat_ble_management_set_status_provider(ble_management_status_provider, NULL);
+    if (error != ESP_OK) {
+        ESP_LOGE(TAG, "Could not register BLE management status provider: %s",
+                 esp_err_to_name(error));
+        return;
+    }
     error = opencat_ble_nus_start();
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "Could not start BLE NUS: %s", esp_err_to_name(error));

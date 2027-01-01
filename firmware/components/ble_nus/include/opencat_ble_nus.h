@@ -16,8 +16,8 @@ typedef struct {
     char radio_profile[24];
     char radio_model[48];
     char detection_confidence[16];
-    char usb_status[24];
-    char serial_settings[64];
+    char usb_status[48];
+    char serial_settings[96];
     char diagnostics[OPENCAT_BLE_MANAGEMENT_DIAGNOSTICS_CAPACITY];
     char capabilities[OPENCAT_BLE_MANAGEMENT_CAPABILITIES_CAPACITY];
 } opencat_ble_management_status_t;
