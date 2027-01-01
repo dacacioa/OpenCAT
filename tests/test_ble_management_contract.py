@@ -9,6 +9,7 @@ BLE_SOURCE = ROOT / "firmware" / "components" / "ble_nus" / "ble_nus.c"
 BLE_HEADER = ROOT / "firmware" / "components" / "ble_nus" / "include" / "opencat_ble_nus.h"
 PROTOCOL_DOC = ROOT / "docs" / "protocols" / "ble-management.md"
 BRIDGE_SOURCE = ROOT / "firmware" / "main" / "opencat_bridge_app.c"
+BRIDGE_CMAKE = ROOT / "firmware" / "main" / "CMakeLists.txt"
 
 
 class BleManagementContractTests(unittest.TestCase):
@@ -91,6 +92,15 @@ class BleManagementContractTests(unittest.TestCase):
         self.assertIn("ESP_RST_BROWNOUT", source)
         self.assertIn("Brownout reset detected", source)
         self.assertIn(";reset=%d", source)
+
+    def test_device_info_uses_the_compiled_esp_app_version(self):
+        source = BRIDGE_SOURCE.read_text(encoding="utf-8")
+        cmake = BRIDGE_CMAKE.read_text(encoding="utf-8")
+        self.assertIn('#include "esp_app_desc.h"', source)
+        self.assertIn("esp_app_get_description()", source)
+        self.assertIn('application->version[0] != \'\\0\'', source)
+        self.assertIn(': "unknown"', source)
+        self.assertIn("esp_app_format", cmake)
 
 
 if __name__ == "__main__":

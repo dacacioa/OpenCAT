@@ -15,7 +15,7 @@ Values can be longer than the default ATT payload. Clients must use the GATT lon
 | Attribute | UUID | Access | Value format |
 | --- | --- | --- | --- |
 | OpenCAT Management Service | `d1a1c001-1a2b-4c3d-8e4f-4f5043415400` | Primary service | — |
-| Device Information | `d1a1c002-1a2b-4c3d-8e4f-4f5043415400` | Read | `firmware=<version>;hardware=<version>` |
+| Device Information | `d1a1c002-1a2b-4c3d-8e4f-4f5043415400` | Read | `firmware=<compiled ESP-IDF app version>;hardware=<version>` |
 | Radio Identity | `d1a1c003-1a2b-4c3d-8e4f-4f5043415400` | Read | `profile=<id>;model=<model>;confidence=<level>` |
 | USB Status | `d1a1c004-1a2b-4c3d-8e4f-4f5043415400` | Read | Provider-defined short status, such as connected/disconnected and VID:PID |
 | Serial Settings | `d1a1c005-1a2b-4c3d-8e4f-4f5043415400` | Read | Provider-defined baud, framing, driver, and interface summary |
@@ -29,6 +29,10 @@ If no provider is registered, the service returns explicit unavailable/unresolve
 Before calling `opencat_ble_nus_start()`, an application may call `opencat_ble_management_set_status_provider(provider, context)`. The callback fills `opencat_ble_management_status_t` and returns `ESP_OK` on success. Its fields have fixed capacities, and the GATT access callback enforces termination before forming a response. Returning an error causes the read to fail with an ATT unlikely-error response.
 
 The callback should copy a consistent runtime snapshot quickly. It must not block on network I/O or perform CAT transactions. A separate diagnostics characteristic is not a log streaming channel; it returns a bounded summary only.
+
+The bridge gets its firmware version from the running image's `esp_app_desc_t` through `esp_app_get_description()`. If the app descriptor or version string is unavailable, the management value uses `unknown`. The app version is bounded by the fixed BLE management field and is returned as UTF-8 text.
+
+API reference: [ESP-IDF v5.5.2 application version and app descriptor APIs](https://docs.espressif.com/projects/esp-idf/en/v5.5.2/esp32/api-reference/system/misc_system_api.html#app-version).
 
 The bridge logs the ESP reset-reason code at startup and reports it through the diagnostics characteristic. Brownout resets also produce an explicit error log advising inspection of the supply and USB load. This reports the MCU reset classification; it does not measure USB VBUS or prove a power fault's source.
 

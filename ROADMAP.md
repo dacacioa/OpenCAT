@@ -108,6 +108,8 @@
    - [x] Compile the radio lifecycle router changes in ESP-IDF CI (run 53129134913).
    - [x] Report MCU reset reason in BLE diagnostics and log brownout resets explicitly.
    - [ ] Compile the reset-reason reporting change in ESP-IDF CI.
+   - [x] Report the actual compiled ESP-IDF app version through BLE management with a bounded fallback.
+   - [ ] Compile the app-version reporting change in ESP-IDF CI.
    - [ ] Validate BLE management reads and NUS interoperability with HaLo on hardware.
 8. Hardware, security, and release readiness.
 

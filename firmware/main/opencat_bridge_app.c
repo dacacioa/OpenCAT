@@ -24,6 +24,7 @@
 #include "icom_civ_router_transaction.h"
 #include "usb_serial_id.h"
 #include "esp_system.h"
+#include "esp_app_desc.h"
 
 static const char *TAG = "opencat_bridge";
 static opencat_cat_router_t cat_router;
@@ -83,7 +84,12 @@ static esp_err_t ble_management_status_provider(opencat_ble_management_status_t 
     }
     opencat_runtime_status_t runtime = {0};
     runtime_status_provider(&runtime, NULL);
-    (void)snprintf(status->firmware_version, sizeof(status->firmware_version), "development");
+    const esp_app_desc_t *application = esp_app_get_description();
+    const char *firmware_version = application != NULL && application->version[0] != '\0'
+                                       ? application->version
+                                       : "unknown";
+    (void)snprintf(status->firmware_version, sizeof(status->firmware_version), "%s",
+                   firmware_version);
     (void)snprintf(status->hardware_version, sizeof(status->hardware_version),
                    "FNK0085 N8R8 (unverified)");
     (void)snprintf(status->radio_profile, sizeof(status->radio_profile), "%s",
