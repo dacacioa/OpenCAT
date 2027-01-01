@@ -105,7 +105,9 @@
    - [x] Compile the integrated BLE service and provider in ESP-IDF CI (run 53128392157).
    - [x] Add production-C lifecycle tests for BLE/TCP ownership across USB disconnect and reconnect.
    - [x] Test the production TCP listener's active-client shutdown and reconnect path with a POSIX host harness.
-   - [ ] Compile the radio lifecycle router changes in ESP-IDF CI.
+   - [x] Compile the radio lifecycle router changes in ESP-IDF CI (run 53129134913).
+   - [x] Report MCU reset reason in BLE diagnostics and log brownout resets explicitly.
+   - [ ] Compile the reset-reason reporting change in ESP-IDF CI.
    - [ ] Validate BLE management reads and NUS interoperability with HaLo on hardware.
 8. Hardware, security, and release readiness.
 

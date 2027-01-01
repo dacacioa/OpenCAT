@@ -19,7 +19,7 @@ Values can be longer than the default ATT payload. Clients must use the GATT lon
 | Radio Identity | `d1a1c003-1a2b-4c3d-8e4f-4f5043415400` | Read | `profile=<id>;model=<model>;confidence=<level>` |
 | USB Status | `d1a1c004-1a2b-4c3d-8e4f-4f5043415400` | Read | Provider-defined short status, such as connected/disconnected and VID:PID |
 | Serial Settings | `d1a1c005-1a2b-4c3d-8e4f-4f5043415400` | Read | Provider-defined baud, framing, driver, and interface summary |
-| Diagnostics | `d1a1c006-1a2b-4c3d-8e4f-4f5043415400` | Read | Provider-defined bounded diagnostic summary without secrets |
+| Diagnostics | `d1a1c006-1a2b-4c3d-8e4f-4f5043415400` | Read | Provider-defined bounded diagnostic summary without secrets; bridge includes the boot reset reason |
 | Capabilities | `d1a1c007-1a2b-4c3d-8e4f-4f5043415400` | Read | Provider-defined supported transport and protocol summary |
 
 If no provider is registered, the service returns explicit unavailable/unresolved defaults and reports hardware as `unverified`.
@@ -29,6 +29,8 @@ If no provider is registered, the service returns explicit unavailable/unresolve
 Before calling `opencat_ble_nus_start()`, an application may call `opencat_ble_management_set_status_provider(provider, context)`. The callback fills `opencat_ble_management_status_t` and returns `ESP_OK` on success. Its fields have fixed capacities, and the GATT access callback enforces termination before forming a response. Returning an error causes the read to fail with an ATT unlikely-error response.
 
 The callback should copy a consistent runtime snapshot quickly. It must not block on network I/O or perform CAT transactions. A separate diagnostics characteristic is not a log streaming channel; it returns a bounded summary only.
+
+The bridge logs the ESP reset-reason code at startup and reports it through the diagnostics characteristic. Brownout resets also produce an explicit error log advising inspection of the supply and USB load. This reports the MCU reset classification; it does not measure USB VBUS or prove a power fault's source.
 
 ## Compatibility and security
 

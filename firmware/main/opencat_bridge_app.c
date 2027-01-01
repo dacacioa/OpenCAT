@@ -40,6 +40,7 @@ static char resolved_radio_profile[OPENCAT_CONFIG_PROFILE_CAPACITY];
 static opencat_runtime_status_t runtime_status;
 static portMUX_TYPE runtime_status_mux = portMUX_INITIALIZER_UNLOCKED;
 static bool cat_router_initialized;
+static esp_reset_reason_t bridge_boot_reset_reason;
 
 static void configure_first_run_ap(opencat_config_t *config)
 {
@@ -105,11 +106,11 @@ static esp_err_t ble_management_status_provider(opencat_ble_management_status_t 
                    (unsigned)bridge_config.stop_bits, (unsigned)bridge_config.parity,
                    runtime.serial_driver, (unsigned)runtime.usb_interface);
     (void)snprintf(status->diagnostics, sizeof(status->diagnostics),
-                   "USB=%s;radio=%s;BLE=%s;owner=%s",
+                   "USB=%s;radio=%s;BLE=%s;owner=%s;reset=%d",
                    runtime.usb_present ? "present" : "absent",
                    runtime.radio_connected ? "connected" : "disconnected",
                    runtime.ble_connected ? "connected" : "disconnected",
-                   runtime.cat_owner);
+                   runtime.cat_owner, (int)bridge_boot_reset_reason);
     (void)snprintf(status->capabilities, sizeof(status->capabilities),
                    "BLE-NUS;USB-serial;raw-TCP=%s;rigctld-read-only=%s",
                    runtime.raw_tcp_enabled ? "enabled" : "disabled",
@@ -880,6 +881,11 @@ static void byte_bridge_task(void *argument)
 void app_main(void)
 {
     opencat_debug_log_start();
+    bridge_boot_reset_reason = esp_reset_reason();
+    ESP_LOGI(TAG, "Reset reason: %d", (int)bridge_boot_reset_reason);
+    if (bridge_boot_reset_reason == ESP_RST_BROWNOUT) {
+        ESP_LOGE(TAG, "Brownout reset detected; inspect the board supply and USB load");
+    }
     esp_err_t error = nvs_flash_init();
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "Could not initialize NVS: %s", esp_err_to_name(error));

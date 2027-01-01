@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BLE_SOURCE = ROOT / "firmware" / "components" / "ble_nus" / "ble_nus.c"
 BLE_HEADER = ROOT / "firmware" / "components" / "ble_nus" / "include" / "opencat_ble_nus.h"
 PROTOCOL_DOC = ROOT / "docs" / "protocols" / "ble-management.md"
+BRIDGE_SOURCE = ROOT / "firmware" / "main" / "opencat_bridge_app.c"
 
 
 class BleManagementContractTests(unittest.TestCase):
@@ -83,6 +84,13 @@ class BleManagementContractTests(unittest.TestCase):
         self.assertIn("BLE_ATT_ERR_INVALID_OFFSET", source)
         self.assertIn("value + context->offset", source)
         self.assertIn("GATT long-read procedure", protocol)
+
+    def test_bridge_reports_reset_reason_and_flags_brownout(self):
+        source = BRIDGE_SOURCE.read_text(encoding="utf-8")
+        self.assertIn("bridge_boot_reset_reason = esp_reset_reason();", source)
+        self.assertIn("ESP_RST_BROWNOUT", source)
+        self.assertIn("Brownout reset detected", source)
+        self.assertIn(";reset=%d", source)
 
 
 if __name__ == "__main__":
