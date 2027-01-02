@@ -46,3 +46,5 @@ esp_err_t opencat_ble_nus_notify_some(const uint8_t *data, size_t length, size_t
 
 /* True while a NUS central is connected; notification subscription is separate. */
 bool opencat_ble_nus_is_connected(void);
+/* True only after the NUS central subscribes to TX notifications. */
+bool opencat_ble_nus_notifications_enabled(void);

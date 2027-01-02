@@ -91,6 +91,18 @@ static int access_characteristic(uint16_t connection, uint16_t attr_handle,
     return 0;
 }
 
+static int deny_notify_characteristic_access(uint16_t connection, uint16_t attr_handle,
+                                             struct ble_gatt_access_ctxt *context,
+                                             void *argument)
+{
+    (void)connection;
+    (void)attr_handle;
+    (void)argument;
+    return context->op == BLE_GATT_ACCESS_OP_READ_CHR
+               ? BLE_ATT_ERR_READ_NOT_PERMITTED
+               : BLE_ATT_ERR_WRITE_NOT_PERMITTED;
+}
+
 static int access_management_characteristic(uint16_t connection, uint16_t attr_handle,
                                             struct ble_gatt_access_ctxt *context,
                                             void *argument)
@@ -184,7 +196,8 @@ static const struct ble_gatt_chr_def management_characteristics[] = {
 static const struct ble_gatt_chr_def characteristics[] = {
     {.uuid = &rx_uuid.u, .access_cb = access_characteristic,
      .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP},
-    {.uuid = &tx_uuid.u, .val_handle = &tx_value_handle, .flags = BLE_GATT_CHR_F_NOTIFY},
+    {.uuid = &tx_uuid.u, .access_cb = deny_notify_characteristic_access,
+     .val_handle = &tx_value_handle, .flags = BLE_GATT_CHR_F_NOTIFY},
     {0},
 };
 static const struct ble_gatt_svc_def services[] = {
@@ -217,6 +230,8 @@ static void advertise(void)
     result = ble_gap_adv_start(own_address_type, NULL, BLE_HS_FOREVER, &parameters, gap_event, NULL);
     if (result != 0) {
         ESP_LOGE(TAG, "Could not start advertising: %d", result);
+    } else {
+        ESP_LOGI(TAG, "Advertising connectably as OpenCAT with Nordic UART Service");
     }
 }
 
@@ -245,6 +260,8 @@ static int gap_event(struct ble_gap_event *event, void *argument)
     case BLE_GAP_EVENT_SUBSCRIBE:
         if (event->subscribe.attr_handle == tx_value_handle) {
             notifications_enabled = event->subscribe.cur_notify;
+            ESP_LOGI(TAG, "NUS TX notifications %s",
+                     notifications_enabled ? "enabled" : "disabled");
         }
         return 0;
     case BLE_GAP_EVENT_MTU:
@@ -280,6 +297,8 @@ esp_err_t opencat_ble_nus_start(void)
     if (rx_stream == NULL) {
         return ESP_ERR_NO_MEM;
     }
+    /* Per-notification NimBLE INFO logs can delay the USB serial consumer under CAT polling. */
+    esp_log_level_set("NimBLE", ESP_LOG_WARN);
     esp_err_t error = nimble_port_init();
     if (error != ESP_OK) {
         vStreamBufferDelete(rx_stream);
@@ -290,9 +309,18 @@ esp_err_t opencat_ble_nus_start(void)
     ble_svc_gap_init();
     ble_svc_gatt_init();
     error = ble_gatts_count_cfg(services);
-    if (error == 0) error = ble_gatts_add_svcs(services);
-    if (error == 0) error = ble_svc_gap_device_name_set("OpenCAT");
     if (error != 0) {
+        ESP_LOGE(TAG, "Could not count GATT service attributes: %d", error);
+        return ESP_FAIL;
+    }
+    error = ble_gatts_add_svcs(services);
+    if (error != 0) {
+        ESP_LOGE(TAG, "Could not register GATT services: %d", error);
+        return ESP_FAIL;
+    }
+    error = ble_svc_gap_device_name_set("OpenCAT");
+    if (error != 0) {
+        ESP_LOGE(TAG, "Could not set GAP device name: %d", error);
         return ESP_FAIL;
     }
     stack_initialized = true;
@@ -378,4 +406,9 @@ esp_err_t opencat_ble_nus_notify_some(const uint8_t *data, size_t length, size_t
 bool opencat_ble_nus_is_connected(void)
 {
     return connection_handle != BLE_HS_CONN_HANDLE_NONE;
+}
+
+bool opencat_ble_nus_notifications_enabled(void)
+{
+    return opencat_ble_nus_is_connected() && notifications_enabled;
 }

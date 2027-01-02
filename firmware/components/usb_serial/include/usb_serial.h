@@ -9,7 +9,7 @@
 #include "usb_serial_id.h"
 
 #define OPENCAT_USB_SERIAL_RX_CHUNK_SIZE 256U
-#define OPENCAT_USB_SERIAL_RX_QUEUE_DEPTH 8U
+#define OPENCAT_USB_SERIAL_RX_QUEUE_DEPTH 64U
 
 typedef struct {
     uint32_t baud_rate;
@@ -35,6 +35,8 @@ esp_err_t opencat_usb_serial_driver_install(void);
 esp_err_t opencat_usb_serial_driver_uninstall(void);
 esp_err_t opencat_usb_serial_open(const opencat_usb_serial_config_t *config,
                                   opencat_usb_serial_device_t **device);
+/* Start queuing receive bytes after the application has established a CAT owner. */
+esp_err_t opencat_usb_serial_receive_enable(opencat_usb_serial_device_t *device);
 esp_err_t opencat_usb_serial_write(opencat_usb_serial_device_t *device, const uint8_t *data,
                                    size_t length, uint32_t timeout_ms);
 esp_err_t opencat_usb_serial_read(opencat_usb_serial_device_t *device, uint8_t *data,

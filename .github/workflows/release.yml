@@ -17,10 +17,10 @@ jobs:
           esp_idf_version: v5.5.2
           target: esp32s3
           path: firmware
-          command: idf.py build
+          command: idf.py -B build-release -D SDKCONFIG=sdkconfig.bridge -D SDKCONFIG_DEFAULTS=sdkconfig.bridge.defaults build && grep -q '^CONFIG_OPENCAT_APP_BRIDGE=y$' sdkconfig.bridge && ! grep -q '^CONFIG_OPENCAT_APP_DIAGNOSTICS=y$' sdkconfig.bridge
       - name: Upload firmware build output for review
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (Node.js 24)
         with:
-          name: opencat-${{ github.ref_name }}-unvalidated-build
-          path: firmware/build/
+          name: opencat-bridge-${{ github.ref_name }}-unvalidated-build
+          path: firmware/build-release/
           if-no-files-found: error

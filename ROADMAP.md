@@ -27,7 +27,8 @@
 - [x] Build diagnostic firmware locally and validate a manifest generated from actual `flasher_args.json` offsets.
 - [x] Build in the Pages workflow and publish a development channel image.
 - [x] Add a separate bridge build and development manifest generated from that build's own `flasher_args.json`.
-- [x] Keep diagnostic and bridge image choices separate in the Pages installer, with no stable bridge channel.
+- [x] Publish only one OpenCAT bridge firmware bundle through Pages; keep diagnostic firmware out of public install assets.
+- [x] Link Pages to the ESP32 board compatibility and validation list.
 - [x] Enable GitHub Pages and verify deployed page, manifest, firmware, and checksum URLs.
 - [ ] Verify installation and recovery on supported hardware.
 
@@ -42,7 +43,7 @@
    - [x] Add an ESP-IDF serial adapter API with safe line-control defaults.
    - [x] Implement the ESP-IDF CDC-ACM, CP210x, and FTDI adapter paths with safe line-control defaults.
    - [ ] Compile the FTDI dependency and adapter in the diagnostic/bridge CI matrix.
-   - [ ] Validate QMX USB identity, serial settings, and read-only responses with hardware.
+   - [x] Validate QMX USB identity, CDC-ACM interface selection, profile matching, and CAT updates through HaLo on FNK0099 A hardware (initial test; see development status for limits).
 2. BLE Nordic UART Service bridge and HaLo compatibility validation.
    - [x] Add an ESP-IDF NUS component with standard UUIDs, bounded RX, MTU-aware notifications, and start/stop lifecycle.
    - [x] Review current HaLo BLE serial profile selection and document the still-required `500mp` experiment gate.
@@ -52,7 +53,7 @@
    - [x] Route bridge bytes through the single-owner CAT router; claim on BLE connect and release/clear queues on disconnect.
    - [x] Start the loopback-only raw CAT TCP service in bridge mode and route its exclusive session through the synchronized CAT router and USB byte pump.
    - [ ] Review pairing/encryption policy and validate HaLo on hardware.
-   - [ ] Validate NUS interoperability with HaLo on hardware.
+   - [x] Validate NUS connection, TX notification subscription, CAT session ownership, and initial HaLo/QMX CAT updates on hardware; extended soak remains pending.
 3. Icom CI-V and CP210x support.
    - [x] Add a host simulator for read-only CI-V frequency and mode queries with configurable addresses.
    - [x] Test packed BCD frequency bytes, binary framing, fragmentation, and address filtering.
@@ -88,7 +89,8 @@
    - [x] Start raw CAT and supported read-only rigctld listeners only when saved opt-in settings are enabled and a radio serial link is open.
    - [x] Compile runtime discovery, gated listener, and live-status integration in ESP-IDF CI (run 53027799129).
    - [x] Compile the BLE management provider integration in ESP-IDF CI (run 53128392157; before the lifecycle-router follow-up).
-   - [ ] Verify runtime enumeration, reconnect, and local-network discovery on hardware.
+   - [x] Verify runtime QMX enumeration and descriptor-based profile selection on hardware.
+   - [ ] Verify repeated USB reconnects and local-network discovery on hardware.
    - [x] Add embedded configuration UI and HTTP Basic authentication for configuration reads and writes.
 6. A documented rigctld-compatible subset.
    - [x] Add a host-tested read-only default-protocol command handler for frequency, mode, VFO, and supported-mode query responses.
@@ -115,9 +117,10 @@
 
 ## Current blockers
 
-- The Freenove FNK0099 A N8R8 has arrived. Physical validation is pending electrical inspection and measurement; no radio is connected.
+- Initial QMX CAT updates through HaLo have been observed on the FNK0099 A. Extended soak, repeated hot-plug, and a fresh CAT check after the latest local firmware flash remain pending.
+- USB VBUS voltage, current limiting, reverse-current behavior, backfeeding, and protection remain unverified. Do not treat successful enumeration as electrical validation.
 - The published development bridge artifact was found to boot the passive diagnostics app because bridge builds reused the diagnostics `sdkconfig`. Isolated bridge configs and CI selection checks are in place; a corrected Pages deployment is pending.
 - USB VBUS circuitry and protection behavior are not verified.
-- Hardware USB enumeration, string descriptors, hotplug behavior, and board power remain unverified.
+- QMX VID/PID and strings have been observed; broader hot-plug behavior and board power remain unverified.
 
-The QMX read-only CAT simulator is host-tested. It does not change the radio compatibility status to hardware tested.
+The QMX read-only CAT simulator is host-tested. The QMX is now categorized as Hardware tested for initial USB CDC-ACM and HaLo CAT updates only; it is not Fully validated.

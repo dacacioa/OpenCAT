@@ -20,14 +20,9 @@
   <main>
     <section class="panel" aria-labelledby="install-heading">
       <h2 id="install-heading">Firmware installer</h2>
-      <p>Select the diagnostic or bridge development image. Images appear only after ESP-IDF CI builds the firmware and validates its flash manifest and checksums.</p>
+      <p>Install the OpenCAT wireless CAT bridge firmware. The installer publishes one firmware bundle, generated from the ESP-IDF bridge build and checked against its flash map and SHA-256 checksums.</p>
       <p class="status" id="firmware-status" role="status">No firmware is currently available to install.</p>
       <div id="installer" hidden>
-        <label for="firmware-type">Firmware image</label>
-        <select id="firmware-type" aria-label="Firmware image">
-          <option value="diagnostics">USB diagnostics</option>
-          <option value="bridge">OpenCAT bridge</option>
-        </select>
         <label for="firmware-channel">Firmware channel</label>
         <select id="firmware-channel" aria-label="Firmware channel"></select>
         <esp-web-install-button id="install-button" manifest=""></esp-web-install-button>
@@ -39,10 +34,9 @@
       <h2>Installation guide</h2>
       <ol>
         <li>Connect the ESP32-S3 USB-UART programming port to a desktop computer.</li>
-        <li>Select the exact board and firmware channel when an image is available.</li>
+        <li>Select the firmware channel when an image is available.</li>
         <li>Choose the matching serial port in the browser installer.</li>
         <li>Follow the displayed bootloader and recovery instructions.</li>
-        <li>For the diagnostics image, connect only inexpensive USB test devices until electrical checks are complete.</li>
         <li>Only after VBUS and protection checks, connect a transceiver to USB-OTG.</li>
       </ol>
       <h3>First-run bridge setup</h3>
@@ -53,18 +47,17 @@
         <li>Use the embedded configuration page to set radio serial identity/settings and optional Wi-Fi mode. Change the default web password before using a shared network.</li>
         <li>Use HaLo on iPhone to connect to the BLE device named <code>OpenCAT</code> with the Nordic UART profile.</li>
       </ol>
-      <p>The bridge image is a development build. It starts Wi-Fi setup and BLE NUS without requiring a radio. USB descriptor detection and hot-plug recovery are included; unknown or ambiguous devices still need manual radio/serial settings. Transparent CAT forwarding can carry commands that make a radio transmit. No physical radio or electrical validation has been completed.</p>
-      <p>The USB diagnostics image remains passive and sends no CAT commands or control-line changes during discovery.</p>
+      <p>The installer publishes only the OpenCAT bridge firmware. The passive USB diagnostic firmware remains an engineering build and is not included in the public installer. The bridge image is a development build. Transparent CAT forwarding can carry commands that make a radio transmit. No complete physical or electrical validation has been completed.</p>
     </section>
 
     <section class="grid" aria-label="Project information">
       <article class="panel">
         <h2>Initial hardware</h2>
-        <p>Freenove ESP32-S3-WROOM FNK0099 N8R8. USB power circuitry has not yet been independently verified.</p>
+        <p>See the <a href="https://github.com/dacacioa/OpenCAT/blob/main/docs/hardware/BOARDS.md">ESP32 board compatibility and validation list</a>. The Freenove ESP32-S3-WROOM FNK0099 A N8R8 has been used for initial firmware, BLE, and QMX CAT checks; electrical validation remains pending.</p>
       </article>
       <article class="panel">
         <h2>Radio compatibility</h2>
-        <p>None of the radios listed below has been validated with OpenCAT hardware. Simulator tests cover limited protocol behavior only and do not count as radio validation.</p>
+        <p>See each radio's hardware validation status below. Simulator tests cover limited protocol behavior only and do not count as radio validation.</p>
       </article>
       <article class="panel">
         <h2>Before connecting a radio</h2>
@@ -74,14 +67,14 @@
 
     <section class="panel" aria-labelledby="radios-heading">
       <h2 id="radios-heading">Radio support and validation status</h2>
-      <p class="status validation-status"><strong>Hardware validation: none.</strong> Every radio in this list remains unvalidated with OpenCAT hardware.</p>
+      <p class="status validation-status"><strong>Hardware tested: QRP Labs QMX.</strong> Initial USB CDC-ACM and HaLo CAT updates were observed on FNK0099 A. Electrical VBUS behavior and extended reliability remain unverified; all other listed radios are unvalidated.</p>
       <div class="table-scroll" role="region" aria-label="Radio compatibility list" tabindex="0">
         <table>
           <thead>
             <tr><th scope="col">Manufacturer</th><th scope="col">Radio</th><th scope="col">Planned interface / protocol</th><th scope="col">Development status</th><th scope="col">Hardware validation</th></tr>
           </thead>
           <tbody>
-            <tr><td>QRP Labs</td><td>QMX</td><td>USB CDC-ACM; Kenwood-compatible CAT</td><td>Read-only CAT simulator for FA, MD, IF</td><td>Not hardware validated</td></tr>
+            <tr><td>QRP Labs</td><td>QMX</td><td>USB CDC-ACM; Kenwood-compatible CAT</td><td>Automatic USB detection; initial HaLo CAT updates observed</td><td>Hardware tested; extended validation pending</td></tr>
             <tr><td>Icom</td><td>IC-7300</td><td>USB serial / CP210x; CI-V</td><td>Read-only CI-V simulator for frequency and mode</td><td>Not hardware validated</td></tr>
             <tr><td>QRP Labs</td><td>QMX+</td><td>To be verified</td><td>Planned</td><td>Not hardware validated</td></tr>
             <tr><td>QRP Labs</td><td>QDX</td><td>To be verified</td><td>Planned</td><td>Not hardware validated</td></tr>

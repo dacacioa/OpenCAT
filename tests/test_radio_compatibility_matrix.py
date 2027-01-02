@@ -33,13 +33,14 @@ class RadioCompatibilityMatrixTests(unittest.TestCase):
         website_models = re.findall(r"<tr><td>[^<]+</td><td>([^<]+)</td><td>", section)
         self.assertEqual(documentation_models, website_models)
 
-    def test_every_radio_has_a_validation_category_and_no_hardware_claim(self):
+    def test_only_qmx_has_initial_hardware_test_status(self):
         rows = markdown_rows()
         self.assertEqual(len(rows), 21)
         for row in rows:
             self.assertIn(row[6], {"Planned", "Theoretical compatibility", "Simulator tested",
                                    "Hardware tested", "Fully validated"})
-        self.assertNotIn("Hardware tested", [row[6] for row in rows])
+        hardware_tested = [row[1] for row in rows if row[6] == "Hardware tested"]
+        self.assertEqual(hardware_tested, ["QMX"])
         self.assertNotIn("Fully validated", [row[6] for row in rows])
 
 

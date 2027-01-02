@@ -10,10 +10,10 @@ but does not auto-identify that radio from a CP210x VID/PID because that
 identifies the USB bridge chipset, not the radio. Detection does not send
 probes.
 
-These profile rules are host-tested and wired into passive manufacturer/product
-string matching in the USB diagnostic. Raw identity strings are not logged. A
-match is diagnostic evidence only and does not configure the active bridge. No
-radio has been hardware validated.
+These profile rules are host-tested and used by bridge runtime after USB
+enumeration. Raw identity strings are not logged. The QMX was identified from
+its USB product string on an FNK0099 A, and the active bridge selected its
+CDC-ACM interface. The IC-7300 profile remains simulator-tested only.
 
 Validation categories describe the strongest evidence OpenCAT has for each
 row:
@@ -28,13 +28,15 @@ row:
 - **Fully validated**: the documented feature set passed the complete project
   validation procedure on physical hardware.
 
-No radio is currently **Hardware tested** or **Fully validated**. Fields marked
-unverified are intentionally not inferred from manufacturer, radio family, or
-USB chipset names.
+The QMX is **Hardware tested** for initial USB CDC-ACM enumeration, automatic
+profile selection, and CAT updates through HaLo. It is not **Fully validated**;
+electrical VBUS behavior and extended reliability remain unverified. Fields
+marked unverified are intentionally not inferred from manufacturer, radio
+family, or USB chipset names.
 
 | Manufacturer | Model | USB interface / driver | CAT protocol | Adapter | Detection capability | Validation category | Known limitations |
 |---|---|---|---|---|---|---|---|
-| QRP Labs | QMX | CDC-ACM driver implemented; radio not hardware-tested | Kenwood-compatible ASCII CAT | No external adapter expected; verify cable and power arrangement | Passive `QMX` product-string candidate; bridge runtime application is pending | Simulator tested | Host simulator covers read-only `FA;`, `MD;`, and `IF;` behavior only. USB identity, serial settings, and radio behavior are unverified. CAT ID may report TS-480; do not use that response as model identity. |
+| QRP Labs | QMX | CDC-ACM; FNK0099 A USB Host | Kenwood-compatible ASCII CAT | No external adapter used in the test | USB VID 0x0483/PID 0xA34C; QMX product string; high-confidence profile match | Hardware tested | Initial CAT updates through HaLo were user-confirmed. Latest local build showed no CDC overflow for 15 seconds after RX enable. Extended soak/reconnect and exact command transcript are pending. USB VBUS electrical behavior is unverified. CAT ID may report TS-480; do not use it as model identity. |
 | Icom | IC-7300 | CP210x VCP driver implemented; exact radio USB identity unverified | Binary CI-V | No external adapter expected; verify the radio USB connection | No radio-model auto-detection; a CP210x identity identifies the serial chipset only | Simulator tested | Host CI-V simulator covers read-only frequency/mode queries. The documented address default is 0x94; actual serial settings and radio behavior remain unverified. |
 | QRP Labs | QMX+ | Unverified | Unverified | Unverified | Not implemented | Planned | Confirm USB descriptors, supported serial transport, CAT behavior, and safe read-only queries. |
 | QRP Labs | QDX | Unverified | Unverified | Unverified | Not implemented | Planned | Confirm whether its USB interface exposes the required CAT transport and document separate functions/interfaces. |

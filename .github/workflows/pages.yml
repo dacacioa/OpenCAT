@@ -27,12 +27,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 (Node.js 24)
         with:
           python-version: "3.12"
-      - uses: espressif/esp-idf-ci-action@9d38657f3d789ca759b2b37aaf5ceffbc42c4f0d # v1
-        with:
-          esp_idf_version: v5.5.2
-          target: esp32s3
-          path: firmware
-          command: idf.py build
       - name: Build development bridge firmware
         uses: espressif/esp-idf-ci-action@9d38657f3d789ca759b2b37aaf5ceffbc42c4f0d # v1
         with:
@@ -40,13 +34,10 @@ jobs:
           target: esp32s3
           path: firmware
           command: idf.py -B build-bridge -D SDKCONFIG=sdkconfig.bridge -D SDKCONFIG_DEFAULTS=sdkconfig.bridge.defaults build && grep -q '^CONFIG_OPENCAT_APP_BRIDGE=y$' sdkconfig.bridge && ! grep -q '^CONFIG_OPENCAT_APP_DIAGNOSTICS=y$' sdkconfig.bridge
-      - name: Publish development diagnostic manifest
-        run: >-
-          python3 scripts/generate_manifest.py
-          --build-dir firmware/build
-          --web-dir web
-          --version "0.1.0-dev.${GITHUB_RUN_NUMBER}"
-          --variant diagnostics
+      - name: Clear previous public firmware bundles
+        run: |
+          rm -rf web/firmware
+          find web/manifests -maxdepth 1 -type f -name '*.json' -delete
       - name: Publish development bridge manifest
         run: >-
           python3 scripts/generate_manifest.py

@@ -35,32 +35,37 @@ def main() -> int:
             fail("The site must clearly show unavailable firmware until a real image exists")
         if "dacacioa/OpenCAT" not in content:
             fail("The website should link to the OpenCAT repository")
+        if "docs/hardware/BOARDS.md" not in content:
+            fail("The website must link to the ESP32 board validation list")
         if "No firmware is currently available to install." not in content:
             fail("The installer must have an explicit unavailable-firmware state")
         radio_rows = content.count("<tr><td>")
         unvalidated_labels = content.count("Not hardware validated</td>")
-        if radio_rows == 0 or radio_rows != unvalidated_labels:
-            fail("Every listed radio must be explicitly marked Not hardware validated")
-        if "Hardware validation: none." not in content:
-            fail("The radio section must state that no hardware validation has occurred")
+        hardware_tested_labels = content.count("Hardware tested; extended validation pending</td>")
+        if radio_rows == 0 or radio_rows != unvalidated_labels + hardware_tested_labels:
+            fail("Every listed radio must have an explicit hardware validation status")
+        if hardware_tested_labels != 1 or "Hardware tested: QRP Labs QMX." not in content:
+            fail("Only the QRP Labs QMX should have initial Hardware tested status")
         firmware_section = content.find('id="install-heading"')
         installation_guide = content.find("<h2>Installation guide</h2>")
         project_information = content.find('aria-label="Project information"')
         if not (0 <= firmware_section < installation_guide < project_information):
             fail("The installation guide must appear directly after the firmware installer")
-        if 'id="firmware-type"' not in content:
-            fail("The installer must provide a diagnostic/bridge image selector")
+        if 'id="firmware-type"' in content:
+            fail("The public installer must expose only the OpenCAT bridge firmware")
         for required_setup_text in ("OpenCAT-Setup", "http://192.168.4.1/", "OpenCAT"):
             if required_setup_text not in content:
                 fail(f"The bridge setup guide is missing {required_setup_text!r}")
     if installer_script.is_file():
         source = installer_script.read_text(encoding="utf-8")
-        if 'type === "bridge" ? "-bridge"' not in source:
-            fail("The installer must map bridge images to the dedicated bridge manifest")
+        if 'manifests/${channel}-bridge.json' not in source:
+            fail("The installer must resolve only the OpenCAT bridge manifest")
         if '"development"' not in source or '"stable"' not in source:
             fail("The installer must keep development and stable channels distinct")
 
     manifests = sorted((WEB / "manifests").glob("*.json")) if (WEB / "manifests").exists() else []
+    if any(path.name != "development-bridge.json" for path in manifests):
+        fail("Only the OpenCAT bridge firmware manifest may be published")
     for path in manifests:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))

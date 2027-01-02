@@ -1,14 +1,18 @@
 #include "usb_serial.h"
 
 #include <stdlib.h>
+#include <stdatomic.h>
 #include <string.h>
 
+#include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "usb/cdc_acm_host.h"
 #include "usb/vcp_cp210x.h"
 #include "usb/vcp_ftdi.h"
 #include "usb/vcp_ch34x.h"
+
+static const char *TAG = "opencat_usb_serial";
 
 typedef struct {
     size_t length;
@@ -18,17 +22,37 @@ typedef struct {
 struct opencat_usb_serial_device {
     cdc_acm_dev_hdl_t handle;
     QueueHandle_t receive_queue;
+    atomic_bool receive_enabled;
+    bool receive_queue_saturated;
 };
 
 static bool receive_callback(const uint8_t *data, size_t data_len, void *user_arg)
 {
     opencat_usb_serial_device_t *device = user_arg;
-    if (device == NULL || data == NULL || data_len == 0 || data_len > OPENCAT_USB_SERIAL_RX_CHUNK_SIZE) {
+    if (device == NULL || data == NULL || data_len == 0) {
+        return false;
+    }
+    /* The CDC driver polls immediately; discard unsolicited startup bytes until line setup is done. */
+    if (!atomic_load_explicit(&device->receive_enabled, memory_order_acquire)) {
+        return true;
+    }
+    if (data_len > OPENCAT_USB_SERIAL_RX_CHUNK_SIZE) {
+        ESP_LOGE(TAG, "CDC RX callback received oversized chunk: %u bytes", (unsigned)data_len);
         return false;
     }
     receive_chunk_t chunk = {.length = data_len};
     memcpy(chunk.bytes, data, data_len);
-    return xQueueSend(device->receive_queue, &chunk, 0) == pdTRUE;
+    if (xQueueSend(device->receive_queue, &chunk, 0) != pdTRUE) {
+        if (!device->receive_queue_saturated) {
+            ESP_LOGW(TAG, "CDC RX queue saturated at %u/%u chunks",
+                     (unsigned)uxQueueMessagesWaiting(device->receive_queue),
+                     (unsigned)OPENCAT_USB_SERIAL_RX_QUEUE_DEPTH);
+            device->receive_queue_saturated = true;
+        }
+        return false;
+    }
+    device->receive_queue_saturated = false;
+    return true;
 }
 
 static bool valid_config(const opencat_usb_serial_config_t *config)
@@ -71,6 +95,7 @@ esp_err_t opencat_usb_serial_open(const opencat_usb_serial_config_t *config,
         free(device);
         return ESP_ERR_NO_MEM;
     }
+    atomic_init(&device->receive_enabled, false);
 
     const cdc_acm_host_device_config_t device_config = {
         .connection_timeout_ms = config->connection_timeout_ms,
@@ -129,6 +154,15 @@ esp_err_t opencat_usb_serial_open(const opencat_usb_serial_config_t *config,
         return err;
     }
     *device_out = device;
+    return ESP_OK;
+}
+
+esp_err_t opencat_usb_serial_receive_enable(opencat_usb_serial_device_t *device)
+{
+    if (device == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    atomic_store_explicit(&device->receive_enabled, true, memory_order_release);
     return ESP_OK;
 }
 
