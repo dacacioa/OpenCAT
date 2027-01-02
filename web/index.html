@@ -53,14 +53,14 @@
         <li>Use the embedded configuration page to set radio serial identity/settings and optional Wi-Fi mode. Change the default web password before using a shared network.</li>
         <li>Use HaLo on iPhone to connect to the BLE device named <code>OpenCAT</code> with the Nordic UART profile.</li>
       </ol>
-      <p>The bridge image is a development build. The current source implements passive USB descriptor detection and hot-plug recovery; unknown or ambiguous devices still need manual radio/serial settings. This runtime change has not yet passed ESP-IDF CI or been published as a firmware image. Transparent CAT forwarding can carry commands that make a radio transmit. No physical radio or electrical validation has been completed.</p>
+      <p>The bridge image is a development build. It starts Wi-Fi setup and BLE NUS without requiring a radio. USB descriptor detection and hot-plug recovery are included; unknown or ambiguous devices still need manual radio/serial settings. Transparent CAT forwarding can carry commands that make a radio transmit. No physical radio or electrical validation has been completed.</p>
       <p>The USB diagnostics image remains passive and sends no CAT commands or control-line changes during discovery.</p>
     </section>
 
     <section class="grid" aria-label="Project information">
       <article class="panel">
         <h2>Initial hardware</h2>
-        <p>Freenove ESP32-S3-WROOM FNK0085 N8R8. USB power circuitry has not yet been independently verified.</p>
+        <p>Freenove ESP32-S3-WROOM FNK0099 N8R8. USB power circuitry has not yet been independently verified.</p>
       </article>
       <article class="panel">
         <h2>Radio compatibility</h2>

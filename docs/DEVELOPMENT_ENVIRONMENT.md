@@ -36,7 +36,7 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 
 ## Hardware restriction
 
-Build success does not validate the FNK0085 board, USB VBUS, device enumeration, or radio compatibility. Do not run `idf.py flash` or connect a radio unless the user has authorized the physical operation and the electrical safety procedure has been completed.
+Build success does not validate the FNK0099 board, USB VBUS, device enumeration, or radio compatibility. Do not run `idf.py flash` or connect a radio unless the user has authorized the physical operation and the electrical safety procedure has been completed.
 
 ## References
 

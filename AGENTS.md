@@ -45,8 +45,8 @@ cd firmware
 . "$IDF_PATH/export.sh"
 idf.py set-target esp32s3
 idf.py build
-idf.py -B build-bridge -D SDKCONFIG_DEFAULTS=sdkconfig.bridge.defaults build
-idf.py -B build-bridge-auto -D SDKCONFIG_DEFAULTS=sdkconfig.bridge.auto.defaults build
+idf.py -B build-bridge -D SDKCONFIG=sdkconfig.bridge -D SDKCONFIG_DEFAULTS=sdkconfig.bridge.defaults build
+idf.py -B build-bridge-auto -D SDKCONFIG=sdkconfig.bridge.auto -D SDKCONFIG_DEFAULTS=sdkconfig.bridge.auto.defaults build
 ```
 
 Host checks:

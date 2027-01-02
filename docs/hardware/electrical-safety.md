@@ -2,11 +2,11 @@
 
 ## Current status
 
-No Freenove FNK0085 electrical validation has been performed. The exact USB-OTG VBUS source, switching GPIO, current limit, reverse-current behavior, and protection must be verified from the current schematic and by measurement. USB Host firmware cannot establish those facts.
+The received board is a Freenove ESP32-S3-WROOM Board Lite FNK0099 A N8R8 (package marking A1B0). No electrical validation has been performed. The exact USB-OTG VBUS source, switching GPIO, current limit, reverse-current behavior, and protection must be verified from the current schematic and by measurement. USB Host firmware cannot establish those facts.
 
 ## Before connecting any radio
 
-1. Obtain the exact FNK0085 revision schematic and identify the USB-OTG VBUS path, power switch, enable pin, protection devices, and connector wiring.
+1. Use the FNK0099 Lite pinout to identify the native USB-OTG connector. In the supplied board-photo orientation it is the upper connector near EN/RST; the lower connector near BOOT/IO0 is USB-UART. Obtain the exact FNK0099 A revision schematic and identify the USB-OTG VBUS path, power switch, enable pin, protection devices, and connector wiring.
 2. With the board unpowered, inspect continuity and component markings. Do not infer the OTG port's power behavior from its connector label.
 3. Power the board through its intended USB-UART/power input. With no USB load connected, measure OTG VBUS using a suitable multimeter and verify polarity and voltage against the USB specification and board documentation.
 4. Use an inexpensive sacrificial USB device first. Measure VBUS under load with appropriate equipment and observe resets/brownouts.

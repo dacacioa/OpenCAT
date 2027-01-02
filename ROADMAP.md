@@ -115,7 +115,8 @@
 
 ## Current blockers
 
-- The Freenove FNK0085 N8R8 is not available for physical validation.
+- The Freenove FNK0099 A N8R8 has arrived. Physical validation is pending electrical inspection and measurement; no radio is connected.
+- The published development bridge artifact was found to boot the passive diagnostics app because bridge builds reused the diagnostics `sdkconfig`. Isolated bridge configs and CI selection checks are in place; a corrected Pages deployment is pending.
 - USB VBUS circuitry and protection behavior are not verified.
 - Hardware USB enumeration, string descriptors, hotplug behavior, and board power remain unverified.
 

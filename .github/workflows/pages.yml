@@ -39,7 +39,7 @@ jobs:
           esp_idf_version: v5.5.2
           target: esp32s3
           path: firmware
-          command: idf.py -B build-bridge -D SDKCONFIG_DEFAULTS=sdkconfig.bridge.defaults build
+          command: idf.py -B build-bridge -D SDKCONFIG=sdkconfig.bridge -D SDKCONFIG_DEFAULTS=sdkconfig.bridge.defaults build && grep -q '^CONFIG_OPENCAT_APP_BRIDGE=y$' sdkconfig.bridge && ! grep -q '^CONFIG_OPENCAT_APP_DIAGNOSTICS=y$' sdkconfig.bridge
       - name: Publish development diagnostic manifest
         run: >-
           python3 scripts/generate_manifest.py

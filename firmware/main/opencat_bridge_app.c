@@ -91,7 +91,7 @@ static esp_err_t ble_management_status_provider(opencat_ble_management_status_t 
     (void)snprintf(status->firmware_version, sizeof(status->firmware_version), "%s",
                    firmware_version);
     (void)snprintf(status->hardware_version, sizeof(status->hardware_version),
-                   "FNK0085 N8R8 (unverified)");
+                   "FNK0099 N8R8 (unverified)");
     (void)snprintf(status->radio_profile, sizeof(status->radio_profile), "%s",
                    runtime.radio_profile[0] != '\0' ? runtime.radio_profile : "unresolved");
     (void)snprintf(status->radio_model, sizeof(status->radio_model), "%s",

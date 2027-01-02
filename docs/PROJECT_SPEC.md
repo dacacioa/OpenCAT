@@ -10,7 +10,7 @@ The architecture must support USB serial, BLE NUS, raw CAT TCP, and eventually a
 
 ## Initial board and safety
 
-Initial target: Freenove ESP32-S3-WROOM FNK0085 N8R8 (ESP32-S3, 8 MB flash, 8 MB PSRAM, USB-UART and native USB-OTG connectors). USB-UART is for programming, logging, and power; USB-OTG is intended for radio USB Host. Future targets require separate board configurations and electrical review.
+Initial target: Freenove ESP32-S3-WROOM Board Lite FNK0099 A N8R8 (received; package marking A1B0) (ESP32-S3, 8 MB flash, 8 MB PSRAM, USB-UART and native USB-OTG connectors). With the antenna at the top and the USB connectors at the bottom, the left connector is native USB-OTG (host) and the right connector is USB-UART (programming/logging/power). In the user-supplied photo orientation, this maps to the upper connector near EN/RST as USB-OTG and the lower connector near BOOT/IO0 as USB-UART. The electrical power behavior remains unverified. Future targets require separate board configurations and electrical review.
 
 USB Host diagnostics must report connection lifecycle, VID/PID, manufacturer/product strings, interfaces/endpoints, CDC-ACM indications, serial chipset identification where possible, communication errors, resets, and logs. Discovery sends no arbitrary payloads. PTT, CW, RTS, and DTR must never be activated during discovery. Software cannot establish actual VBUS voltage, overcurrent/reverse-current protection, backfeeding, or isolation. Hardware validation with inexpensive peripherals and measurement equipment is required before connecting a radio. Never claim physical validation unless performed.
 
@@ -81,8 +81,8 @@ Use a monorepo for firmware, diagnostics, hardware documentation, installer, int
 
 ## Primary references
 
-- Freenove FNK0085 docs: https://docs.freenove.com/projects/fnk0085/en/latest/
-- Freenove board repository: https://github.com/Freenove/Freenove_ESP32_S3_WROOM_Board
+- Freenove FNK0099 docs: https://docs.freenove.com/projects/fnk0099/en/latest/
+- Freenove board repository: https://github.com/Freenove/Freenove_ESP32_S3_WROOM_Board_Lite
 - ESP-IDF CDC Host example: https://github.com/espressif/esp-idf/tree/master/examples/peripherals/usb/host/cdc
 - Ham2K HaLo: https://github.com/ham2k/halo
 - QRP Labs QMX: https://www.qrp-labs.com/qmx.html
