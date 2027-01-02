@@ -88,7 +88,7 @@ static esp_err_t ble_management_status_provider(opencat_ble_management_status_t 
     const char *firmware_version = application != NULL && application->version[0] != '\0'
                                        ? application->version
                                        : "unknown";
-    (void)snprintf(status->firmware_version, sizeof(status->firmware_version), "%s",
+    (void)snprintf(status->firmware_version, sizeof(status->firmware_version), "%.23s",
                    firmware_version);
     (void)snprintf(status->hardware_version, sizeof(status->hardware_version),
                    "FNK0099 N8R8 (unverified)");
