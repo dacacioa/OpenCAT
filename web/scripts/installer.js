@@ -4,7 +4,8 @@ const channelSelector = document.querySelector("#firmware-channel");
 const button = document.querySelector("#install-button");
 const manifests = new Map();
 
-const manifestPath = (channel) => `manifests/${channel}-bridge.json`;
+const manifestPath = (channel) =>
+  new URL(`../manifests/${channel}-bridge.json`, import.meta.url).href;
 
 async function loadManifest(channel) {
   const path = manifestPath(channel);
